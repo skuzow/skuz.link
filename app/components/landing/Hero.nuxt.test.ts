@@ -94,7 +94,7 @@ describe('landing plate', () => {
 
     const shortUrl = `${useRequestURL().origin}/github`;
     await vi.waitFor(() =>
-      expect(toast.success).toHaveBeenCalledWith('Link copied', {
+      expect(toast.success).toHaveBeenCalledWith('Short URL copied', {
         description: shortUrl
       })
     );

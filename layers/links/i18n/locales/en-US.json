@@ -129,7 +129,7 @@
         "title": "Link deleted successfully"
       },
       "copy": {
-        "title": "Link copied"
+        "title": "Short URL copied"
       },
       "error": "Something went wrong with your links"
     }
