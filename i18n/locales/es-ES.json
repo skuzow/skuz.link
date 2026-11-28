@@ -31,7 +31,175 @@
     },
     "subline": "Acortador de URLs simple, rápido y fiable. Toma el control de cada enlace que compartes.",
     "cta": "Empezar",
-    "example": "Ejemplo"
+    "example": "Ejemplo",
+    "tour": {
+      "title": {
+        "first": "Créalo, compártelo,",
+        "second": "míralo funcionar."
+      },
+      "subline": "Un link desde la primera tecla hasta sus primeros clics. Las pantallas son las de la app. Los datos son de ejemplo.",
+      "tabs": "Pasos de la demo",
+      "create": "Crear",
+      "share": "Compartir",
+      "watch": "Observar",
+      "markNote": "La marca del slug se dibuja a partir del slug mientras escribes.",
+      "visitor": "Un visitante lo abre",
+      "redirected": "Redirigido",
+      "map": "Mapa de ejemplo de clics por país",
+      "feed": "Últimos clics de ejemplo",
+      "sample": "Datos de ejemplo",
+      "pause": "Pausar",
+      "play": "Reproducir"
+    },
+    "facts": {
+      "signIn": "Inicia sesión con Google o GitHub",
+      "noIp": "Los clics no guardan la IP",
+      "kept": "Clics guardados 12 meses",
+      "bots": "Bots ocultos salvo que los pidas",
+      "languages": "English y Español",
+      "source": "Código abierto, GPL-3.0"
+    },
+    "mark": {
+      "title": {
+        "first": "Una marca para cada slug.",
+        "second": "Reconócelo de un vistazo."
+      },
+      "subline": "skuz.link dibuja una marca de 5 por 5 píxeles a partir de cada slug y le da uno de ocho colores. Una lista de veinte links deja de parecer veinte líneas de texto.",
+      "bullets": {
+        "follows": {
+          "lead": "Sigue al slug.",
+          "text": "Cambia el slug y la marca cambia con él."
+        },
+        "case": {
+          "lead": "Las mayúsculas no importan.",
+          "text": "/GitHub y /github son el mismo slug y la misma marca."
+        },
+        "setup": {
+          "lead": "Nada que configurar.",
+          "text": "No hay selector. Decide el slug."
+        }
+      },
+      "try": "Prueba un slug",
+      "cells": "{hue} · {n} celda | {hue} · {n} celdas",
+      "hues": {
+        "lime": "lima",
+        "coral": "coral",
+        "mint": "menta",
+        "bone": "hueso",
+        "violet": "violeta",
+        "pink": "rosa",
+        "blue": "azul",
+        "gold": "oro"
+      }
+    },
+    "stats": {
+      "title": {
+        "first": "Cada clic, en el mapa.",
+        "second": "Cada referente, por su nombre."
+      },
+      "subline": "Abre las estadísticas de un link para ver de dónde llegaron sus clics, qué los envió y con qué navegadores se abrieron.",
+      "bullets": {
+        "ranges": {
+          "lead": "Cuatro rangos.",
+          "text": "24 horas, 7 días, 30 días y 12 meses."
+        },
+        "live": {
+          "lead": "En directo mientras está abierta.",
+          "text": "La página busca clics nuevos cada 30 segundos."
+        },
+        "bots": {
+          "lead": "Los bots se quedan fuera.",
+          "text": "Las vistas previas de enlaces cuentan como clics, y Mostrar bots los recupera."
+        }
+      }
+    },
+    "click": {
+      "title": {
+        "first": "Solo lo que un clic necesita.",
+        "second": "Nada sobre quién hizo clic."
+      },
+      "subline": "Un clic guarda lo justo para dibujar el mapa y nombrar al referente. Nunca guarda la dirección IP del visitante, y desaparece a los 12 meses.",
+      "bullets": {
+        "thirdParties": {
+          "lead": "Sin scripts ni fuentes externas.",
+          "text": "Las páginas no cargan nada de otros sitios, salvo tu propio avatar cuando inicias sesión."
+        },
+        "browser": {
+          "lead": "Nada oculto en el navegador.",
+          "text": "Solo guarda lo que indica la Política de privacidad."
+        }
+      },
+      "no": "No",
+      "ip": "Dirección IP",
+      "never": "Nunca se guarda",
+      "kept": "Se guarda 12 meses"
+    },
+    "steps": {
+      "title": {
+        "first": "Del inicio de sesión a la URL corta",
+        "second": "en tres pasos."
+      },
+      "items": {
+        "signIn": {
+          "name": "Iniciar sesión",
+          "text": "Usa tu cuenta de Google o GitHub. Conecta las dos si quieres."
+        },
+        "create": {
+          "name": "Crear",
+          "text": "Elige un slug que se pueda leer en voz alta y pega la URL de redirección."
+        },
+        "share": {
+          "name": "Compartir",
+          "text": "Copia la URL corta y publícala donde quieras. Sus clics empiezan a contar."
+        }
+      }
+    },
+    "faq": {
+      "title": {
+        "first": "Preguntas,",
+        "second": "respondidas."
+      },
+      "items": {
+        "who": {
+          "question": "¿Quién puede ver mis links?",
+          "answer": "Solo tú. El propietario de un link es el único usuario que puede verlo en su lista, editarlo o abrir sus estadísticas. Un visitante solo ve adónde le lleva la URL corta."
+        },
+        "record": {
+          "question": "¿Qué registra un clic?",
+          "answer": "La hora, el país, la región y la ciudad, el host de referencia, el navegador, el sistema y el dispositivo, y si vino de un bot. Nunca una dirección IP."
+        },
+        "kept": {
+          "question": "¿Cuánto tiempo se guardan los clics?",
+          "answer": "12 meses, y después se eliminan. El contador de clics totales de un link sigue contando después."
+        },
+        "previews": {
+          "question": "¿Las vistas previas de enlaces cuentan como clics?",
+          "answer": "Sí. Cuentan las visitas repetidas y las vistas previas. Las estadísticas ocultan los bots hasta que pulsas Mostrar bots."
+        },
+        "rename": {
+          "question": "¿Puedo cambiar un slug después de compartirlo?",
+          "answer": "Sí. Sigue siendo el mismo link, con todos sus clics, y su marca cambia con él. La URL corta antigua deja de funcionar, y cualquier usuario puede quedarse con el slug antiguo."
+        },
+        "slugs": {
+          "question": "¿Qué slugs puedo usar?",
+          "answer": "Cualquiera que esté libre, de hasta 64 caracteres, con letras de la a a la z, números, guiones y guiones bajos, que empiece y acabe en letra o número. Las mayúsculas no importan, así que /GitHub y /github son el mismo link. Algunos están reservados para las páginas de skuz.link."
+        },
+        "source": {
+          "question": "¿skuz.link es de código abierto?",
+          "answer": "Sí, con licencia GPL-3.0. El código está en {repository}."
+        }
+      }
+    },
+    "close": {
+      "title": {
+        "first": "Tu próximo link",
+        "second": "está a un slug de distancia."
+      },
+      "subline": "Escribe un slug para ver su marca. Inicia sesión con Google o GitHub para crear el link.",
+      "placeholder": "tu-slug",
+      "note": "Cada slug recibe uno de ocho colores. El muro ilumina los slugs que comparten el tuyo.",
+      "slug": "Slug"
+    }
   },
   "error": {
     "notFound": {

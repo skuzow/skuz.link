@@ -128,11 +128,12 @@ watch(
     aria-hidden="true"
     :class="
       cn(
-        'pointer-events-none absolute inset-0 -z-1 size-full opacity-60 [image-rendering:pixelated]',
+        'pointer-events-none absolute -z-1 w-full opacity-60 [image-rendering:pixelated]',
+        // the Hero holds it, and it reaches up behind the 64px Header to the page's top
         variant === 'landing' &&
-          'mask-[linear-gradient(to_right,transparent_30%,black_62%)] max-lg:mask-[linear-gradient(to_bottom,transparent_50%,black_76%)]',
+          'inset-x-0 bottom-0 h-[calc(100%+--spacing(16))] mask-[linear-gradient(to_right,transparent_30%,black_62%)] max-lg:mask-[linear-gradient(to_bottom,transparent_44%,black_70%)]',
         variant === 'login' &&
-          'mask-[linear-gradient(to_right,transparent_45%,black_72%)] max-md:hidden'
+          'inset-0 h-full mask-[linear-gradient(to_right,transparent_45%,black_72%)] max-md:hidden'
       )
     "
   />

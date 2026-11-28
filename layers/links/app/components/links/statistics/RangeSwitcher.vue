@@ -2,20 +2,30 @@
 import type { ClickRange } from '#layers/links/shared/domain/click.type';
 import { CLICK_RANGES } from '#layers/links/shared/domain/click.constant';
 
+const { compact = false } = defineProps<{
+  // smaller, and only as wide as its labels from sm, for a narrow panel
+  compact?: boolean;
+}>();
+
 const range = defineModel<ClickRange>({ required: true });
 </script>
 
 <template>
   <!-- the group wraps the list, so its items keep their list; it fills the
        width below md, with 44px targets, and from md is only as wide as its
-       labels -->
+       labels. Compact, for a narrow panel, it does so from sm, with 36px targets -->
   <div
     role="group"
     :aria-label="$t('links.statistics.range.label')"
-    class="w-full md:w-auto"
+    :class="['w-full', compact ? 'sm:w-auto' : 'md:w-auto']"
   >
     <ul
-      class="grid w-full grid-cols-4 border md:inline-grid md:w-auto md:grid-cols-[repeat(4,auto)]"
+      :class="[
+        'grid w-full grid-cols-4 border',
+        compact
+          ? 'sm:inline-grid sm:w-auto sm:grid-cols-[repeat(4,auto)]'
+          : 'md:inline-grid md:w-auto md:grid-cols-[repeat(4,auto)]'
+      ]"
     >
       <li
         v-for="option in CLICK_RANGES"
@@ -27,7 +37,8 @@ const range = defineModel<ClickRange>({ required: true });
           :aria-label="$t(`links.statistics.range.${option}`)"
           :aria-pressed="option === range"
           :class="[
-            'type-chip focus-visible:outline-ring flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 px-3 whitespace-nowrap transition-colors duration-120 focus-visible:relative focus-visible:z-1 focus-visible:outline-2 focus-visible:outline-offset-2 md:min-h-10 md:px-4',
+            'type-chip focus-visible:outline-ring flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 px-3 whitespace-nowrap transition-colors duration-120 focus-visible:relative focus-visible:z-1 focus-visible:outline-2 focus-visible:outline-offset-2',
+            compact ? 'sm:min-h-9' : 'md:min-h-10 md:px-4',
             option === range
               ? 'bg-card text-foreground'
               : 'text-muted-foreground hover:bg-accent hover:text-foreground'

@@ -141,7 +141,7 @@ describe('LinksCard', () => {
     await clickMenuItem('Copy');
 
     await vi.waitFor(() =>
-      expect(toast.success).toHaveBeenCalledWith('Link copied', {
+      expect(toast.success).toHaveBeenCalledWith('Short URL copied', {
         description: `${useRequestURL().origin}/repo`
       })
     );

@@ -3,6 +3,8 @@ import { slugMark } from '#layers/links/app/lib/slugMark';
 
 const props = defineProps<{
   slug: string;
+  // without its hue: the mark takes the colour around it
+  plain?: boolean;
 }>();
 
 const mark = computed(() => slugMark(props.slug));
@@ -15,7 +17,7 @@ const mark = computed(() => slugMark(props.slug));
     fill="currentColor"
     shape-rendering="crispEdges"
     aria-hidden="true"
-    :style="{ color: `var(--${mark.hue})` }"
+    :style="plain ? undefined : { color: `var(--${mark.hue})` }"
   >
     <rect
       v-for="[x, y] in mark.cells"

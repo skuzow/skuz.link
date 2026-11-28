@@ -1,4 +1,4 @@
-const HUES: string[] = [
+export const SLUG_MARK_HUES: readonly string[] = [
   'lime',
   'coral',
   'mint',
@@ -33,7 +33,10 @@ export const slugMark = (slug: string): SlugMark => {
         if (column < 2) cells.push([4 - column, row]);
       }
 
-  return { hue: `hue-${HUES[hash % HUES.length]}`, cells };
+  return {
+    hue: `hue-${SLUG_MARK_HUES[hash % SLUG_MARK_HUES.length]}`,
+    cells
+  };
 };
 
 export const linkHueStyle = (slug: string) => ({

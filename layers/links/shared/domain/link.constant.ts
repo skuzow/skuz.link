@@ -7,6 +7,8 @@ export const LINK_REDIRECT_URL_PROTOCOLS: ReadonlySet<string> = new Set([
 ]);
 
 export const LINK_SLUG_REGEX: RegExp = /^[a-z0-9](?:[a-z0-9_-]*[a-z0-9])?$/;
+// every character LINK_SLUG_REGEX doesn't allow anywhere in a Slug
+export const LINK_SLUG_FOREIGN_CHARS: RegExp = /[^a-z0-9_-]/g;
 
 export const RESERVED_LINK_SLUGS: ReadonlySet<string> = new Set([
   // app

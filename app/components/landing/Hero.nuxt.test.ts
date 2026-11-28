@@ -1,33 +1,27 @@
-import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { DOMWrapper } from '@vue/test-utils';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { toast } from 'vue-sonner';
 import { isReservedLinkSlug } from '#layers/links/shared/domain/link.schema';
-import App from '@/app.vue';
 import { LANDING_EXAMPLE_LINKS } from '@/constants/landing.constant';
+import { regionName, setupLandingPage } from '@/testing/landing';
 
 vi.mock('vue-sonner', async (importOriginal) => ({
   ...(await importOriginal<typeof import('vue-sonner')>()),
   toast: { success: vi.fn(), error: vi.fn() }
 }));
 
-let mounted: Awaited<ReturnType<typeof mountSuspended>> | undefined;
+const { mountLanding } = setupLandingPage();
 
-const mountLanding = async (route = '/') => {
-  mounted = await mountSuspended(App, { route, attachTo: document.body });
-
-  return mounted;
-};
-
-const main = () => {
-  const element = document.body.querySelector('main');
-  if (!element) throw new Error('Missing main');
+// sections follow the Hero on the page, so every claim is about the Hero's region
+const hero = () => {
+  const element = document.body.querySelector('main section');
+  if (!element) throw new Error('Missing Hero');
 
   return element;
 };
 
 const clickCopy = async () => {
-  const button = [...main().querySelectorAll('button')].find(
+  const button = [...hero().querySelectorAll('button')].find(
     (element) => element.textContent?.trim() === 'Copy'
   );
   if (!button) throw new Error('Missing Copy button');
@@ -35,7 +29,7 @@ const clickCopy = async () => {
   await new DOMWrapper(button).trigger('click');
 };
 
-const panelRows = () => [...main().querySelectorAll('li')];
+const panelRows = () => [...hero().querySelectorAll('li')];
 
 const rowTexts = () =>
   panelRows().map((row) =>
@@ -48,36 +42,35 @@ let writeText: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
   vi.clearAllMocks();
-  // better-auth calls fetch on an absolute URL, which registerEndpoint misses
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
-    Response.json({})
-  );
 
   writeText = vi.fn(() => Promise.resolve());
   vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
 });
 
-afterEach(() => {
-  // unmount before clearing the body, or Vue patches the cleared body
-  mounted?.unmount();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  document.body.innerHTML = '';
-  useState('auth:session').value = null;
-  useState('auth:user').value = null;
+describe('landing Hero', () => {
+  it.each([
+    ['/', 'Shorten your links,'],
+    ['/es', 'Acorta tus enlaces,']
+  ])('is a region named by its headline at %s', async (route, headline) => {
+    await mountLanding(route);
+
+    const name = regionName(hero());
+    expect(name?.tagName).toBe('H1');
+    expect(name?.textContent).toContain(headline);
+  });
 });
 
 describe('landing plate', () => {
   it('copies the full Short URL and confirms it in a toast', async () => {
     await mountLanding();
 
-    expect(main().textContent).toContain('skuz.link/github');
+    expect(hero().textContent).toContain('skuz.link/github');
 
     await clickCopy();
 
     const shortUrl = `${useRequestURL().origin}/github`;
     await vi.waitFor(() =>
-      expect(toast.success).toHaveBeenCalledWith('Link copied', {
+      expect(toast.success).toHaveBeenCalledWith('Short URL copied', {
         description: shortUrl
       })
     );
@@ -106,7 +99,7 @@ describe('landing example panel', () => {
   ])('labels the rows as samples at %s', async (route, label, clicks) => {
     await mountLanding(route);
 
-    expect(main().textContent).toContain(label);
+    expect(hero().textContent).toContain(label);
     expect(rowTexts()).toEqual([
       ['/github', 'https://github.com/skuzow', clicks],
       ['/repo', 'https://github.com/skuzow/skuz.link', '86'],
@@ -136,7 +129,7 @@ describe('landing example panel', () => {
 
 describe('landing Get started', () => {
   const getStartedHref = (label: string) =>
-    [...main().querySelectorAll('a')]
+    [...hero().querySelectorAll('a')]
       .find((element) => element.textContent?.trim() === label)
       ?.getAttribute('href');
 

@@ -2,13 +2,7 @@
 import { useEventListener } from '@vueuse/core';
 import type { CountryClicks } from '#layers/links/shared/domain/click.type';
 import { countryName } from '#layers/links/app/lib/country';
-import {
-  COUNTRY_DOTS,
-  MAP_VIEW_BOX,
-  mapLegend,
-  mapStep,
-  mapStepOpacity
-} from '#layers/links/app/lib/worldMap';
+import { mapLegend, mapStepOpacity } from '#layers/links/app/lib/worldMap';
 
 const props = defineProps<{
   // Unknown has no dots, so it never shows here
@@ -29,16 +23,9 @@ const counts = computed(
     new Map(props.countryClicks.map(({ country, clicks }) => [country, clicks]))
 );
 
-const countries = computed(() =>
-  Object.entries(COUNTRY_DOTS).map(([code, dots]) => {
-    const step = mapStep(counts.value.get(code) ?? 0, props.max);
-
-    return {
-      code,
-      dots,
-      opacity: mapStepOpacity(step)
-    };
-  })
+// a hovered or picked country is drawn in full
+const highlighted = computed(() =>
+  [hovered.value, props.picked].filter((code) => code != null)
 );
 
 const legend = computed(() =>
@@ -99,10 +86,15 @@ const point = (event: PointerEvent) => {
 };
 
 // the country list beside the map is the keyboard's way to pick
-useEventListener(useTemplateRef('mapSvg'), 'click', (event: MouseEvent) => {
-  const code = litCountryAt(event);
-  if (code) emit('pick', code);
-});
+const mapSvg = useTemplateRef('mapSvg');
+useEventListener(
+  () => mapSvg.value?.$el,
+  'click',
+  (event: MouseEvent) => {
+    const code = litCountryAt(event);
+    if (code) emit('pick', code);
+  }
+);
 
 const leave = () => {
   pointed.value = null;
@@ -114,49 +106,17 @@ const leave = () => {
   <div ref="mapElement" class="relative px-4 pt-5 pb-4">
     <!-- the transparent stroke fills the gaps between a country's dots, so
          the pointer never falls through them -->
-    <svg
+    <LinksDotMap
       ref="mapSvg"
-      role="img"
-      :aria-label="$t('links.statistics.countries.map')"
-      :viewBox="MAP_VIEW_BOX"
-      class="block h-auto w-full touch-manipulation"
-      shape-rendering="crispEdges"
+      :label="$t('links.statistics.countries.map')"
+      :country-clicks="countryClicks"
+      :max="max"
+      :highlighted="highlighted"
+      class="touch-manipulation [&_[data-step]]:cursor-pointer [&_path]:stroke-transparent [&_path]:[stroke-width:0.25]"
       @pointerover="point"
       @pointermove="point"
       @pointerleave="leave"
-    >
-      <!-- a hovered or picked country dims the rest: in dark, bone's top
-           step is close to foreground, so its fill alone wouldn't show -->
-      <path
-        v-for="country in countries"
-        :key="country.code"
-        :data-country="country.code"
-        :d="country.dots"
-        :fill-opacity="
-          country.code === hovered || country.code === picked
-            ? 1
-            : country.opacity
-        "
-        :opacity="
-          (hovered || picked) &&
-          country.code !== hovered &&
-          country.code !== picked
-            ? 0.3
-            : undefined
-        "
-        stroke="transparent"
-        stroke-width="0.25"
-        :class="[
-          'transition-[fill,fill-opacity,opacity] duration-120',
-          { 'cursor-pointer': country.opacity },
-          country.code === hovered || country.code === picked
-            ? 'fill-foreground'
-            : country.opacity
-              ? 'fill-signal'
-              : 'fill-border-strong'
-        ]"
-      />
-    </svg>
+    />
 
     <ul
       :aria-label="$t('links.statistics.countries.legend')"

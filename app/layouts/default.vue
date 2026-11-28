@@ -1,7 +1,9 @@
 <script lang="ts" setup>
+import { cn } from '#layers/base/app/lib/utils';
 import { Theme, ThemeColor } from '@/constants/theme.constant';
 
-const { hideField = false } = defineProps<{ hideField?: boolean }>();
+// error.vue renders here in place of the route's page, so no route's own frame or field applies
+const { errorPage = false } = defineProps<{ errorPage?: boolean }>();
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 const { locale, locales } = useI18n();
@@ -21,13 +23,10 @@ const ogLocale = computed(() => ogLocales[locale.value as LocaleCode]);
 const themeColor = computed(() =>
   colorMode.value === Theme.LIGHT ? ThemeColor.LIGHT : ThemeColor.DARK
 );
-const fieldVariant = computed(() => {
-  if (hideField) return undefined;
-  if (route.path === localePath('/')) return 'landing';
-  if (route.path === localePath('/login')) return 'login';
-
-  return undefined;
-});
+// the landing page's sections run the full window, and its Hero holds its own field
+const pagePath = computed(() => (errorPage ? undefined : route.path));
+const isLanding = computed(() => pagePath.value === localePath('/'));
+const showLoginField = computed(() => pagePath.value === localePath('/login'));
 
 if (import.meta.server) {
   useHead({
@@ -86,11 +85,25 @@ useSeoMeta({
 <template>
   <UiTooltipProvider>
     <!-- here, not in app.vue: Nuxt renders error.vue in place of the app -->
-    <div class="relative grid min-h-dvh grid-rows-[auto_1fr_auto] gap-2">
-      <PixelField v-if="fieldVariant" :variant="fieldVariant" />
+    <div
+      :class="
+        cn(
+          'relative grid min-h-dvh grid-rows-[auto_1fr_auto]',
+          !isLanding && 'gap-2'
+        )
+      "
+    >
+      <PixelField v-if="showLoginField" variant="login" />
 
       <NavHeader />
-      <main class="mx-auto mb-4 w-full max-w-6xl min-w-0 p-4 md:my-11 md:px-8">
+      <main
+        :class="
+          cn(
+            'w-full min-w-0',
+            !isLanding && 'mx-auto mb-4 max-w-6xl p-4 md:my-11 md:px-8'
+          )
+        "
+      >
         <slot />
       </main>
       <NavFooter />
