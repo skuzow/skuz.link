@@ -571,6 +571,35 @@ describe('LandingTour playing', () => {
     expect(selectedName()).toBe('Create');
   });
 
+  it('holds the scene while a tab has focus, so an arrow key moves on from it', async () => {
+    await mountTour();
+    await scrollToTour();
+    (tabs()[0] as HTMLElement).focus();
+
+    await advance(20_000);
+    expect(selectedName()).toBe('Create');
+    expect(texts(panel(0))).toContain('repo');
+    expect(pauseButton()?.textContent?.trim()).toBe('Play');
+
+    await press(document.activeElement!, 'ArrowRight');
+    expect(selectedName()).toBe('Share');
+    expect(document.activeElement).toBe(selectedTab());
+  });
+
+  it('moves on from the tab an arrow key is pressed on, not from the selected one', async () => {
+    await mountTour();
+    await scrollToTour();
+    await advance(7600);
+    expect(selectedName()).toBe('Share');
+
+    await press(tabs()[0]!, 'ArrowRight');
+    expect(selectedName()).toBe('Share');
+    expect(document.activeElement).toBe(selectedTab());
+
+    await press(tabs()[0]!, 'ArrowLeft');
+    expect(selectedName()).toBe('Watch');
+  });
+
   it('shows a tab picked while paused at its finished frame, and stays paused', async () => {
     await mountTour();
     await scrollToTour();

@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import type { TourScene } from '@/lib/landingDemo';
-import { useIntervalFn } from '@vueuse/core';
+import { useFocusWithin, useIntervalFn } from '@vueuse/core';
 import {
   TOUR_PROGRESS_CELLS,
   TOUR_SCENES,
@@ -27,6 +27,11 @@ let playsOnce = false;
 const panel = useTemplateRef('panel');
 const { mayRun, isMotionReduced } = useLandingDemo(panel, isPaused);
 
+// a tab with focus pauses the loop at the scene's finished frame, so the tab
+// that has focus stays the selected one
+const tablist = useTemplateRef('tablist');
+const { focused: isTabFocused } = useFocusWithin(tablist);
+
 // the scene by steps after this one, wrapping at the ends
 const sceneAfter = (scene: TourScene, by = 1) =>
   TOUR_SCENES[
@@ -43,8 +48,9 @@ const tick = () => {
   const length = TOUR_SCENE_LENGTH[selected.value];
   if (elapsed.value < length) return;
 
-  // a picked scene holds its finished frame, and Play moves on from it
-  if (playsOnce) {
+  // a picked scene, or one playing while a tab has focus, holds its finished
+  // frame, and Play moves on from it
+  if (playsOnce || isTabFocused.value) {
     playsOnce = false;
     elapsed.value = length;
     isPaused.value = true;
@@ -121,9 +127,10 @@ const select = (scene: TourScene) => {
   elapsed.value = 0;
 };
 
-// the arrow keys move focus and selection, and wrap at the ends
-const moveSelection = (by: number) => {
-  const scene = sceneAfter(selected.value, by);
+// the arrow keys move focus and selection from the tab they're pressed on,
+// and wrap at the ends
+const moveSelection = (from: TourScene, by: number) => {
+  const scene = sceneAfter(from, by);
 
   select(scene);
   tabs.value?.find((tab) => tab.dataset.scene === scene)?.focus();
@@ -171,6 +178,7 @@ const frame = <Scene extends TourScene>(scene: Scene) =>
       ]"
     >
       <div
+        ref="tablist"
         role="tablist"
         :aria-label="$t('landing.tour.tabs')"
         class="bg-background grid grid-cols-3 border-b"
@@ -194,8 +202,8 @@ const frame = <Scene extends TourScene>(scene: Scene) =>
               : 'text-muted-foreground hover:bg-accent hover:text-foreground'
           ]"
           @click="select(scene)"
-          @keydown.right.prevent="moveSelection(1)"
-          @keydown.left.prevent="moveSelection(-1)"
+          @keydown.right.prevent="moveSelection(scene, 1)"
+          @keydown.left.prevent="moveSelection(scene, -1)"
         >
           <!-- the lit LED glows in dark only, like every LED -->
           <span
