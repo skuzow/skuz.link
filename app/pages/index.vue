@@ -10,5 +10,8 @@ seoMeta();
     <LandingFeature name="mark" :bullets="['follows', 'case', 'setup']">
       <LandingMarkPad />
     </LandingFeature>
+    <LandingFeature name="stats" :bullets="['ranges', 'live', 'bots']" flip>
+      <LandingStatisticsPad />
+    </LandingFeature>
   </SharedFadeIn>
 </template>

@@ -3,6 +3,7 @@ import {
   SAMPLE_START,
   sampleClicks,
   sampleDate,
+  sampleStatistics,
   sampleTime,
   tallySampleClicks,
   tourFrame,
@@ -66,6 +67,44 @@ describe('tallySampleClicks', () => {
     }));
 
     expect(tallySampleClicks(direct).topReferrer).toBeNull();
+  });
+});
+
+// the figures and tallies the artifact's preview shows for each range
+describe('sampleStatistics', () => {
+  it.each([
+    ['24h', 14, 7, 'linkedin.com'],
+    ['7d', 96, 19, 'github.com'],
+    ['30d', 412, 20, 'github.com'],
+    ['12m', 1018, 20, 'github.com']
+  ] as const)(
+    'reads out %s as %i Clicks from %i countries, %s on top',
+    (range, clicks, countries, topReferrer) => {
+      const statistics = sampleStatistics(range, 0);
+
+      expect(statistics).toMatchObject({
+        rangeClicks: clicks,
+        clickCount: 1204,
+        countries,
+        topReferrer
+      });
+      expect(
+        statistics.countryClicks.reduce((sum, entry) => sum + entry.clicks, 0)
+      ).toBe(clicks);
+    }
+  );
+
+  it('adds each Click that arrived to the range and to Lifetime Clicks', () => {
+    expect(sampleStatistics('30d', 1)).toMatchObject({
+      rangeClicks: 413,
+      clickCount: 1205,
+      countries: 20,
+      topReferrer: 'github.com'
+    });
+    expect(sampleStatistics('7d', 3)).toMatchObject({
+      rangeClicks: 99,
+      clickCount: 1207
+    });
   });
 });
 

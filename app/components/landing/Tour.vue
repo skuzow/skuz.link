@@ -1,7 +1,5 @@
 <script lang="ts" setup>
 import type { TourScene } from '@/lib/landingDemo';
-import PauseIcon from '~icons/pixelarticons/pause';
-import PlayIcon from '~icons/pixelarticons/play';
 import { useIntervalFn } from '@vueuse/core';
 import {
   TOUR_PROGRESS_CELLS,
@@ -237,19 +235,12 @@ const frame = <Scene extends TourScene>(scene: Scene) =>
         <span class="type-eyebrow text-faint-foreground">
           {{ $t('landing.tour.sample') }}
         </span>
-        <!-- its label says what it will do, so it carries no pressed state.
-        The class hides it under reduced motion before the client mounts -->
-        <UiButton
-          v-if="!isMotionReduced"
-          variant="ghost"
-          size="sm"
-          class="ml-auto motion-reduce:hidden"
-          @click="togglePause"
-        >
-          <PlayIcon v-if="isPaused" />
-          <PauseIcon v-else />
-          {{ isPaused ? $t('landing.tour.play') : $t('landing.tour.pause') }}
-        </UiButton>
+        <LandingDemoPause
+          :paused="isPaused"
+          :motion-reduced="isMotionReduced"
+          class="ml-auto"
+          @toggle="togglePause"
+        />
       </div>
     </UiCard>
   </section>

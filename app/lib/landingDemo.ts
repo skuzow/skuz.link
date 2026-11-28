@@ -1,8 +1,13 @@
 import type {
   Click,
+  ClickRange,
   LinkStatistics
 } from '#layers/links/shared/domain/click.type';
-import { LANDING_TOUR_LINK } from '../constants/landing.constant';
+import {
+  LANDING_EXAMPLE_LINKS,
+  LANDING_PLATE_SLUG,
+  LANDING_TOUR_LINK
+} from '../constants/landing.constant';
 
 // the landing page's demos: their sample data and timing. Pure: no Vue, no
 // clock, and no randomness but its own seeded stream
@@ -148,6 +153,41 @@ export const tallySampleClicks = (clicks: SampleClick[]): SampleTally => {
       country,
       clicks: count
     }))
+  };
+};
+
+// the Statistics panel's Clicks in each range, for the Hero's github, before
+// any sample Click arrives
+const STATISTICS_RANGE_CLICKS: Readonly<Record<ClickRange, number>> = {
+  '24h': 14,
+  '7d': 96,
+  '30d': 412,
+  '12m': 1018
+};
+
+// github's Lifetime Clicks, as on the Hero's Example panel
+const STATISTICS_LIFETIME_CLICKS = LANDING_EXAMPLE_LINKS.find(
+  ({ slug }) => slug === LANDING_PLATE_SLUG
+)!.clicks;
+
+// a sample Click arrives this often, in ms, while the panel may run
+export const STATISTICS_CLICK_EVERY = 3000;
+
+// what the Statistics panel reads out for a range once some sample Clicks
+// have arrived: each one adds to the range and to Lifetime Clicks, and the
+// countries and the top Referrer are the tally of that many sample Clicks
+export const sampleStatistics = (
+  range: ClickRange,
+  arrived: number
+): LinkStatistics => {
+  const { clicks, ...tally } = tallySampleClicks(
+    sampleClicks(3, STATISTICS_RANGE_CLICKS[range] + arrived)
+  );
+
+  return {
+    rangeClicks: clicks,
+    clickCount: STATISTICS_LIFETIME_CLICKS + arrived,
+    ...tally
   };
 };
 

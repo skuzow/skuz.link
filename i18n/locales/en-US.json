@@ -91,6 +91,27 @@
         "blue": "blue",
         "gold": "gold"
       }
+    },
+    "stats": {
+      "title": {
+        "first": "Every Click, on the map.",
+        "second": "Every referrer, by name."
+      },
+      "subline": "Open a Link's statistics to see where its Clicks came from, what sent them and which browsers opened them.",
+      "bullets": {
+        "ranges": {
+          "lead": "Four ranges.",
+          "text": "24 hours, 7 days, 30 days and 12 months."
+        },
+        "live": {
+          "lead": "Live while it's open.",
+          "text": "The page checks for new Clicks every 30 seconds."
+        },
+        "bots": {
+          "lead": "Bots stay out.",
+          "text": "Link previews count as Clicks, and Show bots brings them back."
+        }
+      }
     }
   },
   "error": {

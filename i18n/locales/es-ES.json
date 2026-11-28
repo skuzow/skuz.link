@@ -91,6 +91,27 @@
         "blue": "azul",
         "gold": "oro"
       }
+    },
+    "stats": {
+      "title": {
+        "first": "Cada clic, en el mapa.",
+        "second": "Cada referente, por su nombre."
+      },
+      "subline": "Abre las estadísticas de un link para ver de dónde llegaron sus clics, qué los envió y con qué navegadores se abrieron.",
+      "bullets": {
+        "ranges": {
+          "lead": "Cuatro rangos.",
+          "text": "24 horas, 7 días, 30 días y 12 meses."
+        },
+        "live": {
+          "lead": "En directo mientras está abierta.",
+          "text": "La página busca clics nuevos cada 30 segundos."
+        },
+        "bots": {
+          "lead": "Los bots se quedan fuera.",
+          "text": "Las vistas previas de enlaces cuentan como clics, y Mostrar bots los recupera."
+        }
+      }
     }
   },
   "error": {
