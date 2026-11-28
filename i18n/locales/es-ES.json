@@ -47,7 +47,9 @@
       "redirected": "Redirigido",
       "map": "Mapa de ejemplo de clics por país",
       "feed": "Últimos clics de ejemplo",
-      "sample": "Datos de ejemplo"
+      "sample": "Datos de ejemplo",
+      "pause": "Pausar",
+      "play": "Reproducir"
     }
   },
   "error": {

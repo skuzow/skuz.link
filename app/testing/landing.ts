@@ -22,6 +22,8 @@ export const setupLandingPage = () => {
     mounted = undefined;
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+    // back to the browser's own value
+    Reflect.deleteProperty(document, 'visibilityState');
     document.body.innerHTML = '';
     useState('auth:session').value = null;
     useState('auth:user').value = null;
@@ -34,6 +36,53 @@ export const setupLandingPage = () => {
   };
 
   return { mountLanding };
+};
+
+/** Hides or shows the browser tab, as the browser does. */
+export const setVisibility = (state: DocumentVisibilityState) => {
+  Object.defineProperty(document, 'visibilityState', {
+    configurable: true,
+    get: () => state
+  });
+  document.dispatchEvent(new Event('visibilitychange'));
+};
+
+/**
+ * Stands in for the reader's reduced motion setting, on unless told otherwise.
+ * `set` changes it while the page is open, as the system setting does. Every
+ * other media query keeps happy-dom's answer.
+ */
+export const stubReducedMotion = (reduce = true) => {
+  const matchMedia = window.matchMedia.bind(window);
+  const query = '(prefers-reduced-motion: reduce)';
+  const listeners = new Set<(event: { matches: boolean }) => void>();
+  const list = {
+    matches: reduce,
+    media: query,
+    onchange: null,
+    addEventListener: (
+      _: string,
+      listener: (event: { matches: boolean }) => void
+    ) => listeners.add(listener),
+    removeEventListener: (
+      _: string,
+      listener: (event: { matches: boolean }) => void
+    ) => listeners.delete(listener),
+    addListener: () => {},
+    removeListener: () => {},
+    dispatchEvent: () => false
+  };
+
+  vi.stubGlobal('matchMedia', (media: string) =>
+    media === query ? list : matchMedia(media)
+  );
+
+  return {
+    set: (matches: boolean) => {
+      list.matches = matches;
+      for (const listener of listeners) listener({ matches });
+    }
+  };
 };
 
 /** The element that names a region through aria-labelledby. */

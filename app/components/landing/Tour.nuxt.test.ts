@@ -1,12 +1,16 @@
 import { DOMWrapper } from '@vue/test-utils';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { setupFakeIntersectionObserver } from '@/testing/intersectionObserver';
 import {
   regionByHeading,
   regionName,
-  setupLandingPage
+  setupLandingPage,
+  setVisibility,
+  stubReducedMotion
 } from '@/testing/landing';
 
 const { mountLanding } = setupLandingPage();
+const viewport = setupFakeIntersectionObserver();
 
 const LOCALES = {
   en: {
@@ -64,6 +68,39 @@ const mountTour = async (locale: Locale = 'en') => {
 };
 
 const tour = () => regionByHeading(LOCALES[mountedLocale].headline[0]!);
+
+const selectedName = () => tabNames([selectedTab()!])[0];
+
+// the Tour's one Button that isn't a tab
+const pauseButton = () =>
+  [...tour().querySelectorAll('button')].find(
+    (button) => button.getAttribute('role') !== 'tab'
+  );
+
+const click = (element: Element) => new DOMWrapper(element).trigger('click');
+
+// fakes the Tour's clock: its ticker and the time it measures
+const setupTourClock = () => {
+  beforeEach(() => {
+    vi.useFakeTimers({
+      toFake: ['setInterval', 'clearInterval', 'performance']
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+};
+
+const advance = async (ms: number) => {
+  vi.advanceTimersByTime(ms);
+  await nextTick();
+};
+
+const scrollToTour = async () => {
+  viewport.scrollIntoView(tour());
+  await nextTick();
+};
 
 describe('LandingTour heading', () => {
   it.each(['en', 'es'] as const)(
@@ -143,7 +180,7 @@ describe('LandingTour tabs', () => {
     async (locale) => {
       await mountTour(locale);
 
-      await new DOMWrapper(tabs()[2]!).trigger('click');
+      await click(tabs()[2]!);
 
       expect(tabNames([selectedTab()!])).toEqual([LOCALES[locale].tabs[2]]);
     }
@@ -168,7 +205,7 @@ describe('LandingTour panels', () => {
       true
     ]);
 
-    await new DOMWrapper(tabs()[1]!).trigger('click');
+    await click(tabs()[1]!);
 
     expect(panels().map((element) => element.hasAttribute('hidden'))).toEqual([
       true,
@@ -359,13 +396,16 @@ describe('LandingTour Watch', () => {
 
 describe('LandingTour at rest', () => {
   it.each([
-    ['en', 'Sample data'],
-    ['es', 'Datos de ejemplo']
-  ] as const)('labels its figures as samples in %s', async (locale, label) => {
-    await mountTour(locale);
+    ['en', 'Sample data', 'Pause'],
+    ['es', 'Datos de ejemplo', 'Pausar']
+  ] as const)(
+    'labels its figures as samples, beside Pause, in %s',
+    async (locale, label, pause) => {
+      await mountTour(locale);
 
-    expect(texts(tour()).at(-1)).toBe(label);
-  });
+      expect(texts(tour()).slice(-2)).toEqual([label, pause]);
+    }
+  );
 
   it('pictures the app without anything to focus, press or type in', async () => {
     await mountTour();
@@ -377,8 +417,250 @@ describe('LandingTour at rest', () => {
         )
       ).toHaveLength(0);
     }
-    // the tabs are the Tour's only Buttons
-    expect(tour().querySelectorAll('button')).toHaveLength(3);
+    // the tabs and Pause are the Tour's only Buttons, and it has no text box
+    expect(tour().querySelectorAll('button')).toHaveLength(4);
     expect(tour().querySelectorAll('[role="tab"]')).toHaveLength(3);
+    expect(
+      tour().querySelectorAll('input, textarea, [role="textbox"]')
+    ).toHaveLength(0);
+  });
+});
+
+describe('LandingTour playing', () => {
+  setupTourClock();
+
+  it('starts with Create from its first frame once on screen, and loops Create, Share and Watch', async () => {
+    await mountTour();
+
+    await scrollToTour();
+
+    expect(selectedName()).toBe('Create');
+    expect(texts(panel(0))).not.toContain('repo');
+
+    await advance(7599);
+    expect(selectedName()).toBe('Create');
+
+    await advance(1);
+    expect(selectedName()).toBe('Share');
+
+    await advance(7200);
+    expect(selectedName()).toBe('Watch');
+
+    await advance(9000);
+    expect(selectedName()).toBe('Create');
+  });
+
+  it('stands still until it is on screen, and while it is off screen', async () => {
+    await mountTour();
+
+    await advance(8000);
+    expect(selectedName()).toBe('Create');
+    expect(texts(panel(0))).toContain('repo');
+
+    await scrollToTour();
+    await advance(4000);
+    viewport.scrollOutOfView(tour());
+    await nextTick();
+    await advance(20_000);
+    expect(selectedName()).toBe('Create');
+
+    await scrollToTour();
+    await advance(3599);
+    expect(selectedName()).toBe('Create');
+    await advance(1);
+    expect(selectedName()).toBe('Share');
+  });
+
+  it('stands still while the browser tab is hidden', async () => {
+    await mountTour();
+    await scrollToTour();
+    await advance(4000);
+
+    setVisibility('hidden');
+    await nextTick();
+    await advance(20_000);
+    expect(selectedName()).toBe('Create');
+
+    setVisibility('visible');
+    await nextTick();
+    await advance(3599);
+    expect(selectedName()).toBe('Create');
+    await advance(1);
+    expect(selectedName()).toBe('Share');
+  });
+
+  it.each([
+    ['en', 'Pause', 'Play'],
+    ['es', 'Pausar', 'Reproducir']
+  ] as const)(
+    'freezes the frame on Pause, and continues from it on Play, in %s',
+    async (locale, pause, play) => {
+      const [create, share] = LOCALES[locale].tabs;
+      await mountTour(locale);
+      await scrollToTour();
+      await advance(1000);
+      const frozen = texts(panel(0));
+
+      expect(pauseButton()?.textContent?.trim()).toBe(pause);
+      await click(pauseButton()!);
+      expect(pauseButton()?.textContent?.trim()).toBe(play);
+      // its label says what it will do, so it has no pressed state
+      expect(pauseButton()?.hasAttribute('aria-pressed')).toBe(false);
+
+      await advance(20_000);
+      expect(texts(panel(0))).toEqual(frozen);
+
+      await click(pauseButton()!);
+      expect(pauseButton()?.textContent?.trim()).toBe(pause);
+      await advance(6599);
+      expect(texts(panel(0))).toContain('repo');
+      expect(selectedName()).toBe(create);
+      await advance(1);
+      expect(selectedName()).toBe(share);
+    }
+  );
+
+  // Share's card, from its first frame to its finished one
+  const shareShows = (text: string) => texts(panel(1)).includes(text);
+
+  const shareClicks = () => {
+    const pieces = texts(panel(1));
+
+    return pieces[pieces.indexOf('Clicks') + 1];
+  };
+
+  it.each([
+    ['a click', () => click(tabs()[1]!)],
+    ['an arrow key', () => press(tabs()[0]!, 'ArrowRight')]
+  ])(
+    'plays a tab picked by %s once from its first frame, then holds it and offers Play',
+    async (_, pick) => {
+      await mountTour();
+      await scrollToTour();
+      await advance(1000);
+
+      await pick();
+      expect(selectedName()).toBe('Share');
+      expect(shareClicks()).toBe('0');
+      expect(shareShows('Short URL copied')).toBe(false);
+
+      await advance(7200);
+      expect(shareClicks()).toBe('1');
+      expect(shareShows('Redirected')).toBe(true);
+      expect(pauseButton()?.textContent?.trim()).toBe('Play');
+
+      await advance(20_000);
+      expect(selectedName()).toBe('Share');
+      expect(shareShows('Redirected')).toBe(true);
+    }
+  );
+
+  it('moves on from a held tab on Play, and the loop goes on', async () => {
+    await mountTour();
+    await scrollToTour();
+    await click(tabs()[1]!);
+    await advance(7200);
+
+    await click(pauseButton()!);
+    expect(selectedName()).toBe('Watch');
+    expect(pauseButton()?.textContent?.trim()).toBe('Pause');
+
+    await advance(8999);
+    expect(selectedName()).toBe('Watch');
+    await advance(1);
+    expect(selectedName()).toBe('Create');
+  });
+
+  it('shows a tab picked while paused at its finished frame, and stays paused', async () => {
+    await mountTour();
+    await scrollToTour();
+    await advance(1000);
+    await click(pauseButton()!);
+
+    await click(tabs()[1]!);
+    expect(shareShows('Redirected')).toBe(true);
+
+    await advance(20_000);
+    expect(selectedName()).toBe('Share');
+    expect(shareShows('Redirected')).toBe(true);
+    expect(pauseButton()?.textContent?.trim()).toBe('Play');
+  });
+
+  it.each([
+    ['en', 'Short URL copied'],
+    ['es', 'URL corta copiada']
+  ] as const)(
+    "shows the app's copy toast with the full Short URL as Share plays, without announcing it, in %s",
+    async (locale, title) => {
+      await mountTour(locale);
+      await scrollToTour();
+      await click(tabs()[1]!);
+
+      await advance(700);
+      expect(texts(panel(1))).toEqual(
+        expect.arrayContaining([title, `${useRequestURL().origin}/repo`])
+      );
+      expect(
+        tour().querySelectorAll(
+          '[aria-live], [role="status"], [role="alert"], [role="log"], [role="timer"], [role="marquee"]'
+        )
+      ).toHaveLength(0);
+
+      await advance(1600);
+      expect(texts(panel(1))).not.toContain(title);
+    }
+  );
+});
+
+describe('LandingTour under reduced motion', () => {
+  setupTourClock();
+
+  it('offers no Pause, and holds Create still on screen', async () => {
+    stubReducedMotion();
+    await mountTour();
+    await scrollToTour();
+    await advance(20_000);
+
+    expect(selectedName()).toBe('Create');
+    expect(texts(panel(0))).toContain('repo');
+    expect(pauseButton()).toBeUndefined();
+  });
+
+  it('switches the tabs between finished frames', async () => {
+    stubReducedMotion();
+    await mountTour();
+    await scrollToTour();
+
+    const watchClicks = () => texts(panel(2).querySelector('dl')!).slice(0, 2);
+
+    await click(tabs()[1]!);
+    expect(selectedName()).toBe('Share');
+    expect(texts(panel(1))).toContain('Redirected');
+    await advance(20_000);
+    expect(texts(panel(1))).toContain('Redirected');
+
+    await press(tabs()[1]!, 'ArrowRight');
+    expect(selectedName()).toBe('Watch');
+    expect(watchClicks()).toEqual(['Clicks · 30 days', '13']);
+    await advance(20_000);
+    expect(watchClicks()).toEqual(['Clicks · 30 days', '13']);
+  });
+
+  it('shows the finished frame, without Pause, when motion turns reduced mid-scene', async () => {
+    const motion = stubReducedMotion(false);
+    await mountTour();
+    await scrollToTour();
+    await advance(1000);
+    expect(texts(panel(0))).not.toContain('repo');
+
+    motion.set(true);
+    await nextTick();
+    expect(texts(panel(0))).toEqual(
+      expect.arrayContaining(['repo', 'https://github.com/skuzow/skuz.link'])
+    );
+    expect(pauseButton()).toBeUndefined();
+
+    await advance(20_000);
+    expect(selectedName()).toBe('Create');
   });
 });

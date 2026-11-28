@@ -47,7 +47,9 @@
       "redirected": "Redirected",
       "map": "Sample map of Clicks by country",
       "feed": "Latest sample Clicks",
-      "sample": "Sample data"
+      "sample": "Sample data",
+      "pause": "Pause",
+      "play": "Play"
     }
   },
   "error": {
