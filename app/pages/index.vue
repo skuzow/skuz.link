@@ -3,7 +3,7 @@ seoMeta();
 </script>
 
 <template>
-  <SharedFadeIn class="pb-20">
+  <SharedFadeIn>
     <LandingHero />
     <LandingTour />
     <LandingFacts />
@@ -18,5 +18,6 @@ seoMeta();
     </LandingFeature>
     <LandingSteps />
     <LandingFaq />
+    <LandingClose />
   </SharedFadeIn>
 </template>

@@ -1,14 +1,10 @@
 <script lang="ts" setup>
-import ZapIcon from '~icons/pixelarticons/zap';
-
-import { LINKS_ROUTE } from '#layers/links/app/constants/links.constant';
 import {
   LANDING_EXAMPLE_LINKS,
   LANDING_PLATE_SLUG
 } from '@/constants/landing.constant';
 
 const headlineId = useId();
-const { isAuthenticated } = useAuth();
 const { copyShortUrl } = useLinkCopy();
 </script>
 
@@ -40,12 +36,7 @@ const { copyShortUrl } = useLinkCopy();
           @copy="copyShortUrl(LANDING_PLATE_SLUG)"
         />
 
-        <UiButton as-child size="lg" class="self-start">
-          <NuxtLinkLocale :to="isAuthenticated ? LINKS_ROUTE : '/login'">
-            <ZapIcon />
-            {{ $t('landing.cta') }}
-          </NuxtLinkLocale>
-        </UiButton>
+        <LandingGetStarted class="self-start" />
       </div>
 
       <UiCard>

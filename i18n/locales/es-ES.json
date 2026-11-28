@@ -189,6 +189,16 @@
           "answer": "Sí, con licencia GPL-3.0. El código está en {repository}."
         }
       }
+    },
+    "close": {
+      "title": {
+        "first": "Tu próximo link",
+        "second": "está a un slug de distancia."
+      },
+      "subline": "Escribe un slug para ver su marca. Inicia sesión con Google o GitHub para crear el link.",
+      "placeholder": "tu-slug",
+      "note": "Cada slug recibe uno de ocho colores. El muro ilumina los slugs que comparten el tuyo.",
+      "slug": "Slug"
     }
   },
   "error": {

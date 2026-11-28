@@ -4,26 +4,11 @@ import {
   linkHueStyle,
   slugMark
 } from '#layers/links/app/lib/slugMark';
-import { typedLinkSlug } from '#layers/links/shared/domain/link.schema';
 import { LANDING_PLATE_SLUG } from '@/constants/landing.constant';
+import { keepTypedSlug } from '@/lib/keepTypedSlug';
 
 // nothing typed here is checked, stored or sent
 const typed = shallowRef(LANDING_PLATE_SLUG);
-
-// the field keeps only what a Slug can hold, and the caret stays where it was.
-// The kept text goes back through the field's own input, so v-model takes it
-const keepSlug = (event: Event) => {
-  const field = event.target as HTMLInputElement;
-  const kept = typedLinkSlug(field.value);
-  if (kept === field.value) return;
-
-  const caret = typedLinkSlug(
-    field.value.slice(0, field.selectionStart ?? field.value.length)
-  ).length;
-  field.value = kept;
-  field.setSelectionRange(caret, caret);
-  field.dispatchEvent(new Event('input'));
-};
 
 // an empty field shows the Slug it started with
 const slug = computed(() => typed.value || LANDING_PLATE_SLUG);
@@ -50,7 +35,7 @@ const hueStyle = computed(() => linkHueStyle(slug.value));
           spellcheck="false"
           autocomplete="off"
           autocapitalize="off"
-          @input="keepSlug"
+          @input="keepTypedSlug"
         />
       </UiInputGroup>
 

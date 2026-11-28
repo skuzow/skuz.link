@@ -189,6 +189,16 @@
           "answer": "Yes, under the GPL-3.0 license. The code is at {repository}."
         }
       }
+    },
+    "close": {
+      "title": {
+        "first": "Your next Link",
+        "second": "is one Slug away."
+      },
+      "subline": "Type a Slug to see its mark. Sign in with Google or GitHub to create the Link.",
+      "placeholder": "your-slug",
+      "note": "Every Slug gets one of eight colors. The wall lights the Slugs that share yours.",
+      "slug": "Slug"
     }
   },
   "error": {

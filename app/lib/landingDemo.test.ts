@@ -5,6 +5,10 @@ import {
   sampleDate,
   sampleStatistics,
   sampleTime,
+  slugWallAtRest,
+  slugWallLit,
+  slugWallMatches,
+  tickSlugWall,
   tallySampleClicks,
   tourFrame,
   tourProgress
@@ -299,5 +303,52 @@ describe('sample dates', () => {
     expect(sampleDate(SAMPLE_START, locale)).toBe(date);
     // ICU puts a narrow no-break space before PM
     expect(sampleTime(SAMPLE_START, locale).replace(/\s/g, ' ')).toBe(time);
+  });
+});
+
+// the tiles lit, by their place on the wall
+const litTiles = (lit: boolean[]) =>
+  lit.flatMap((isLit, index) => (isLit ? [index] : []));
+
+// the artifact's preview lights these from the same seed
+describe('slugWall', () => {
+  it('lights the same sixth of the wall at rest on every run', () => {
+    expect(litTiles(slugWallLit(slugWallAtRest()))).toEqual([
+      4, 12, 19, 22, 25, 38, 43, 52, 56, 61, 71, 73, 75, 80, 85, 88, 90, 94, 95,
+      99, 109, 111, 120, 121, 124, 136
+    ]);
+    expect(slugWallLit(slugWallAtRest())).toHaveLength(142);
+  });
+
+  it('lights one more tile on a tick, and puts out a tile whose ticks run out', () => {
+    const ticks = [slugWallAtRest()];
+    for (let tick = 1; tick <= 5; tick++)
+      ticks.push(tickSlugWall(ticks.at(-1)!));
+    const lit = ticks.map((wall) => litTiles(slugWallLit(wall)));
+
+    // the first three ticks pick tiles that are already lit
+    expect(lit[3]).toEqual(lit[0]);
+    // the fourth lights 60
+    expect(lit[4]).toEqual([
+      4, 12, 19, 22, 25, 38, 43, 52, 56, 60, 61, 71, 73, 75, 80, 85, 88, 90, 94,
+      95, 99, 109, 111, 120, 121, 124, 136
+    ]);
+    // the fifth lights 28, and 56 and 75 run out
+    expect(lit[5]).toEqual([
+      4, 12, 19, 22, 25, 28, 38, 43, 52, 60, 61, 71, 73, 80, 85, 88, 90, 94, 95,
+      99, 109, 111, 120, 121, 124, 136
+    ]);
+  });
+
+  it.each([
+    // gold
+    ['repo', [5, 11, 24, 49, 50, 65, 74, 82, 83, 96, 113, 118, 124, 132, 137]],
+    // pink
+    [
+      'github',
+      [0, 12, 25, 26, 27, 35, 41, 43, 51, 62, 66, 79, 88, 101, 116, 130, 134]
+    ]
+  ])("lights exactly the tiles that share %s's hue", (slug, tiles) => {
+    expect(litTiles(slugWallMatches(slug))).toEqual(tiles);
   });
 });

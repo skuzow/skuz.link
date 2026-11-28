@@ -1,3 +1,4 @@
+import { slugMark } from '#layers/links/app/lib/slugMark';
 import type {
   Click,
   ClickRange,
@@ -106,13 +107,27 @@ const REFERRERS: Weighted<string | null> = [
   [2, 't.me']
 ];
 
-// mulberry32: the same numbers in [0, 1) from the same seed, as the preview's
-const seededRandom = (seed: number) => () => {
-  seed = (seed + 0x6d2b79f5) | 0;
-  let mixed = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+// one step of mulberry32: the next state, and its number in [0, 1)
+const mulberry32 = (seed: number): [seed: number, value: number] => {
+  const next = (seed + 0x6d2b79f5) | 0;
+  let mixed = Math.imul(next ^ (next >>> 15), 1 | next);
   mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
 
-  return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
+  return [next, ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296];
+};
+
+// the same numbers in [0, 1) from the same seed, as the preview's. state()
+// gives the state reached, so a stream can pick up where it stopped
+const seededRandom = (seed: number) => {
+  const random = () => {
+    const [next, value] = mulberry32(seed);
+    seed = next;
+
+    return value;
+  };
+  random.state = () => seed;
+
+  return random;
 };
 
 const pick = <T>(random: () => number, list: Weighted<T>): T => {
@@ -355,3 +370,196 @@ export const tourFrame = <Scene extends keyof TourFrames>(
   scene: Scene,
   time: number
 ): TourFrames[Scene] => FRAMES[scene](Math.min(time, TOUR_SCENE_LENGTH[scene]));
+
+// LandingClose's wall: one tile for each of these example Slugs, the
+// preview's fixed list. They're only drawn, never linked to
+export const SLUG_WALL_SLUGS: readonly string[] = [
+  'github',
+  'cv',
+  'talk',
+  'docs',
+  'demo',
+  'repo',
+  'portfolio',
+  'menu',
+  'launch',
+  'wedding',
+  'meetup',
+  'slides',
+  'blog',
+  'shop',
+  'jobs',
+  'press',
+  'podcast',
+  'event',
+  'rsvp',
+  'store',
+  'resume',
+  'notes',
+  'course',
+  'join',
+  'faq',
+  'beta',
+  'video',
+  'map',
+  'tickets',
+  'book',
+  'app',
+  'news',
+  'contact',
+  'promo',
+  'deck',
+  'form',
+  'survey',
+  'gallery',
+  'release',
+  'changelog',
+  'status',
+  'help',
+  'live',
+  'merch',
+  'zine',
+  'class',
+  'team',
+  'roadmap',
+  'paper',
+  'invite',
+  'donate',
+  'hire',
+  'stream',
+  'recipe',
+  'playlist',
+  'trip',
+  'party',
+  'design',
+  'ebook',
+  'webinar',
+  'newsletter',
+  'apply',
+  'grant',
+  'lab',
+  'studio',
+  'garden',
+  'club',
+  'radio',
+  'game',
+  'wiki',
+  'guide',
+  'pitch',
+  'hack',
+  'workshop',
+  'office',
+  'cafe',
+  'gig',
+  'tour',
+  'film',
+  'art',
+  'photos',
+  'code',
+  'api',
+  'sdk',
+  'docs-v2',
+  'spec',
+  'issue',
+  'pr',
+  'sale',
+  'coupon',
+  'q4',
+  'retro',
+  'agenda',
+  'minutes',
+  'board',
+  'vote',
+  'poll',
+  'quiz',
+  'cards',
+  'swag',
+  'brand',
+  'kit',
+  'press-kit',
+  'logo',
+  'icons',
+  'fonts',
+  'colors',
+  'about',
+  'home',
+  'links',
+  'bio',
+  'me',
+  'hello',
+  'now',
+  'uses',
+  'til',
+  'log',
+  'feed',
+  'rss',
+  'mail',
+  'chat',
+  'call',
+  'meet',
+  'cal',
+  'book-a-call',
+  'office-hours',
+  'ama',
+  'sprint',
+  'okr',
+  'plan',
+  'brief',
+  'mock',
+  'proto',
+  'figma',
+  'notion',
+  'drive',
+  'sheet',
+  'pdf',
+  'zip',
+  'build',
+  'nightly',
+  'stable'
+];
+
+// the wall ticks this often, in ms, while it may run
+export const SLUG_WALL_TICK = 160;
+
+export interface SlugWall {
+  // the ticks each tile stays lit for, 0 when it's out
+  lives: readonly number[];
+  // where the wall's seeded stream has got to
+  seed: number;
+}
+
+// at rest about a sixth of the tiles are lit, from the preview's seed
+export const slugWallAtRest = (): SlugWall => {
+  const random = seededRandom(5);
+  const lives = SLUG_WALL_SLUGS.map(() =>
+    random() < 0.16 ? 4 + Math.floor(random() * 24) : 0
+  );
+
+  return { lives, seed: random.state() };
+};
+
+export const slugWallLit = ({ lives }: SlugWall): boolean[] =>
+  lives.map((life) => life > 0);
+
+// a tick ages every lit tile by one, then may light one more, for 10 to 33
+// ticks, as the preview's; the pick misses when it lands on a lit tile
+export const tickSlugWall = ({ lives, seed }: SlugWall): SlugWall => {
+  const random = seededRandom(seed);
+  const aged = lives.map((life) => Math.max(0, life - 1));
+  const picked = Math.floor(random() * aged.length);
+  if (!aged[picked]) aged[picked] = 10 + Math.floor(random() * 24);
+
+  return { lives: aged, seed: random.state() };
+};
+
+// the hue of each tile's mark, in the wall's order
+export const SLUG_WALL_HUES: readonly string[] = SLUG_WALL_SLUGS.map(
+  (slug) => slugMark(slug).hue
+);
+
+// the tiles a typed Slug lights: those whose mark shares its hue
+export const slugWallMatches = (slug: string): boolean[] => {
+  const { hue } = slugMark(slug);
+
+  return SLUG_WALL_HUES.map((tileHue) => tileHue === hue);
+};
