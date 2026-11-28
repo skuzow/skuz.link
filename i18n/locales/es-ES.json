@@ -112,6 +112,83 @@
           "text": "Las vistas previas de enlaces cuentan como clics, y Mostrar bots los recupera."
         }
       }
+    },
+    "click": {
+      "title": {
+        "first": "Solo lo que un clic necesita.",
+        "second": "Nada sobre quién hizo clic."
+      },
+      "subline": "Un clic guarda lo justo para dibujar el mapa y nombrar al referente. Nunca guarda la dirección IP del visitante, y desaparece a los 12 meses.",
+      "bullets": {
+        "thirdParties": {
+          "lead": "Sin scripts ni fuentes externas.",
+          "text": "Las páginas no cargan nada de otros sitios, salvo tu propio avatar cuando inicias sesión."
+        },
+        "browser": {
+          "lead": "Nada oculto en el navegador.",
+          "text": "Solo guarda lo que indica la Política de privacidad."
+        }
+      },
+      "no": "No",
+      "ip": "Dirección IP",
+      "never": "Nunca se guarda",
+      "kept": "Se guarda 12 meses"
+    },
+    "steps": {
+      "title": {
+        "first": "Del inicio de sesión a la URL corta",
+        "second": "en tres pasos."
+      },
+      "items": {
+        "signIn": {
+          "name": "Iniciar sesión",
+          "text": "Usa tu cuenta de Google o GitHub. Conecta las dos si quieres."
+        },
+        "create": {
+          "name": "Crear",
+          "text": "Elige un slug que se pueda leer en voz alta y pega la URL de redirección."
+        },
+        "share": {
+          "name": "Compartir",
+          "text": "Copia la URL corta y publícala donde quieras. Sus clics empiezan a contar."
+        }
+      }
+    },
+    "faq": {
+      "title": {
+        "first": "Preguntas,",
+        "second": "respondidas."
+      },
+      "items": {
+        "who": {
+          "question": "¿Quién puede ver mis links?",
+          "answer": "Solo tú. El propietario de un link es el único usuario que puede verlo en su lista, editarlo o abrir sus estadísticas. Un visitante solo ve adónde le lleva la URL corta."
+        },
+        "record": {
+          "question": "¿Qué registra un clic?",
+          "answer": "La hora, el país, la región y la ciudad, el host de referencia, el navegador, el sistema y el dispositivo, y si vino de un bot. Nunca una dirección IP."
+        },
+        "kept": {
+          "question": "¿Cuánto tiempo se guardan los clics?",
+          "answer": "12 meses, y después se eliminan. El contador de clics totales de un link sigue contando después."
+        },
+        "previews": {
+          "question": "¿Las vistas previas de enlaces cuentan como clics?",
+          "answer": "Sí. Cuentan las visitas repetidas y las vistas previas. Las estadísticas ocultan los bots hasta que pulsas Mostrar bots."
+        },
+        "rename": {
+          "question": "¿Puedo cambiar un slug después de compartirlo?",
+          "answer": "Sí. Sigue siendo el mismo link, con todos sus clics, y su marca cambia con él. La URL corta antigua deja de funcionar, y cualquier usuario puede quedarse con el slug antiguo."
+        },
+        "slugs": {
+          "question": "¿Qué slugs puedo usar?",
+          "answer": "Cualquiera que esté libre, de hasta 64 caracteres, con letras de la a a la z, números, guiones y guiones bajos, que empiece y acabe en letra o número. Las mayúsculas no importan, así que /GitHub y /github son el mismo link. Algunos están reservados para las páginas de skuz.link."
+        },
+        "source": {
+          "question": "¿skuz.link es de código abierto?",
+          "answer": "Sí, con licencia GPL-3.0. El código está en {repository}."
+        }
+      }
     }
   },
   "error": {

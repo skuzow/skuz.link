@@ -31,6 +31,32 @@ export const sampleTime = (date: Date, locale: string): string =>
     timeZone: 'UTC'
   }).format(date);
 
+// "Nov 28, 1:29 PM" and "28 nov, 13:29"
+export const sampleDayTime = (date: Date, locale: string): string =>
+  new Intl.DateTimeFormat(locale, {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone: 'UTC'
+  }).format(date);
+
+// the one Click the Click row lays out field by field. Its region and client
+// are what Cloudflare and the user agent give, so they aren't translated
+export const SAMPLE_LEDGER_CLICK = {
+  createdAt: SAMPLE_START,
+  country: 'ES',
+  city: 'Madrid',
+  region: 'Community of Madrid',
+  referrer: 'github.com',
+  browser: 'Chrome',
+  os: 'macOS',
+  device: 'Desktop'
+} as const satisfies Pick<
+  Click,
+  'createdAt' | 'city' | 'region' | 'referrer' | 'browser' | 'os' | 'device'
+> & { country: string };
+
 // what Statistics would show for some sample Clicks, with how many there are
 export type SampleTally = Pick<
   LinkStatistics,

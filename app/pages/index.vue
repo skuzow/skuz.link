@@ -13,5 +13,10 @@ seoMeta();
     <LandingFeature name="stats" :bullets="['ranges', 'live', 'bots']" flip>
       <LandingStatisticsPad />
     </LandingFeature>
+    <LandingFeature name="click" :bullets="['thirdParties', 'browser']">
+      <LandingClickPad />
+    </LandingFeature>
+    <LandingSteps />
+    <LandingFaq />
   </SharedFadeIn>
 </template>

@@ -112,6 +112,83 @@
           "text": "Link previews count as Clicks, and Show bots brings them back."
         }
       }
+    },
+    "click": {
+      "title": {
+        "first": "Only what a Click needs.",
+        "second": "Nothing about who clicked."
+      },
+      "subline": "A Click keeps enough to draw the map and name the referrer. It never keeps the Visitor's IP address, and it's gone after 12 months.",
+      "bullets": {
+        "thirdParties": {
+          "lead": "No outside scripts or fonts.",
+          "text": "Pages load nothing from other sites, apart from your own Avatar once you sign in."
+        },
+        "browser": {
+          "lead": "Nothing hidden in the browser.",
+          "text": "It keeps only what the Privacy policy lists."
+        }
+      },
+      "no": "No",
+      "ip": "IP address",
+      "never": "Never stored",
+      "kept": "Kept 12 months"
+    },
+    "steps": {
+      "title": {
+        "first": "From sign-in to Short URL",
+        "second": "in three steps."
+      },
+      "items": {
+        "signIn": {
+          "name": "Sign in",
+          "text": "Use your Google or GitHub account. Connect both if you like."
+        },
+        "create": {
+          "name": "Create",
+          "text": "Choose a Slug people can read out loud and paste the Redirect URL."
+        },
+        "share": {
+          "name": "Share",
+          "text": "Copy the Short URL and post it anywhere. Its Clicks start counting."
+        }
+      }
+    },
+    "faq": {
+      "title": {
+        "first": "Questions,",
+        "second": "answered."
+      },
+      "items": {
+        "who": {
+          "question": "Who can see my Links?",
+          "answer": "Only you. A Link's Owner is the only User who can list it, edit it or open its statistics. A Visitor only sees where the Short URL takes them."
+        },
+        "record": {
+          "question": "What does a Click record?",
+          "answer": "The time, the country, region and city, the referrer host, the browser, OS and device, and whether it came from a bot. Never an IP address."
+        },
+        "kept": {
+          "question": "How long are Clicks kept?",
+          "answer": "12 months, then they're deleted. A Link's Lifetime Clicks counter keeps counting after that."
+        },
+        "previews": {
+          "question": "Do link previews count as Clicks?",
+          "answer": "Yes. Repeat visits and link-preview fetches both count. Statistics hide bots until you press Show bots."
+        },
+        "rename": {
+          "question": "Can I change a Slug after I share it?",
+          "answer": "Yes. It stays the same Link, with every Click it has, and its Slug mark changes with it. The old Short URL stops working, and any User can then take the old Slug."
+        },
+        "slugs": {
+          "question": "Which Slugs can I use?",
+          "answer": "Any free one of up to 64 characters, using a to z, 0 to 9, hyphens and underscores, that starts and ends with a letter or number. Case doesn't matter, so /GitHub and /github are the same Link. A few are kept for skuz.link's own pages."
+        },
+        "source": {
+          "question": "Is skuz.link open source?",
+          "answer": "Yes, under the GPL-3.0 license. The code is at {repository}."
+        }
+      }
     }
   },
   "error": {
