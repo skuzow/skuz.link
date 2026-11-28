@@ -50,6 +50,47 @@
       "sample": "Sample data",
       "pause": "Pause",
       "play": "Play"
+    },
+    "facts": {
+      "signIn": "Sign in with Google or GitHub",
+      "noIp": "Clicks keep no IP address",
+      "kept": "Clicks kept for 12 months",
+      "bots": "Bots hidden unless you ask",
+      "languages": "English and Español",
+      "source": "Open source, GPL-3.0"
+    },
+    "mark": {
+      "title": {
+        "first": "A mark for every Slug.",
+        "second": "Spot it at a glance."
+      },
+      "subline": "skuz.link draws a 5 by 5 pixel mark from each Slug and gives it one of eight colors. A list of twenty Links stops looking like twenty lines of text.",
+      "bullets": {
+        "follows": {
+          "lead": "It follows the Slug.",
+          "text": "Rename the Slug and the mark changes with it."
+        },
+        "case": {
+          "lead": "Case doesn't matter.",
+          "text": "/GitHub and /github are the same Slug and the same mark."
+        },
+        "setup": {
+          "lead": "Nothing to set up.",
+          "text": "There's no picker. The Slug decides."
+        }
+      },
+      "try": "Try a Slug",
+      "cells": "{hue} · {n} cell | {hue} · {n} cells",
+      "hues": {
+        "lime": "lime",
+        "coral": "coral",
+        "mint": "mint",
+        "bone": "bone",
+        "violet": "violet",
+        "pink": "pink",
+        "blue": "blue",
+        "gold": "gold"
+      }
     }
   },
   "error": {

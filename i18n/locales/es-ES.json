@@ -50,6 +50,47 @@
       "sample": "Datos de ejemplo",
       "pause": "Pausar",
       "play": "Reproducir"
+    },
+    "facts": {
+      "signIn": "Inicia sesión con Google o GitHub",
+      "noIp": "Los clics no guardan la IP",
+      "kept": "Clics guardados 12 meses",
+      "bots": "Bots ocultos salvo que los pidas",
+      "languages": "English y Español",
+      "source": "Código abierto, GPL-3.0"
+    },
+    "mark": {
+      "title": {
+        "first": "Una marca para cada slug.",
+        "second": "Reconócelo de un vistazo."
+      },
+      "subline": "skuz.link dibuja una marca de 5 por 5 píxeles a partir de cada slug y le da uno de ocho colores. Una lista de veinte links deja de parecer veinte líneas de texto.",
+      "bullets": {
+        "follows": {
+          "lead": "Sigue al slug.",
+          "text": "Cambia el slug y la marca cambia con él."
+        },
+        "case": {
+          "lead": "Las mayúsculas no importan.",
+          "text": "/GitHub y /github son el mismo slug y la misma marca."
+        },
+        "setup": {
+          "lead": "Nada que configurar.",
+          "text": "No hay selector. Decide el slug."
+        }
+      },
+      "try": "Prueba un slug",
+      "cells": "{hue} · {n} celda | {hue} · {n} celdas",
+      "hues": {
+        "lime": "lima",
+        "coral": "coral",
+        "mint": "menta",
+        "bone": "hueso",
+        "violet": "violeta",
+        "pink": "rosa",
+        "blue": "azul",
+        "gold": "oro"
+      }
     }
   },
   "error": {
