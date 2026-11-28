@@ -109,7 +109,7 @@ const REFERRERS: Weighted<string | null> = [
 
 // one step of mulberry32: the next state, and its number in [0, 1)
 const mulberry32 = (seed: number): [seed: number, value: number] => {
-  const next = (seed + 0x6d2b79f5) | 0;
+  const next = (seed + 0x6d2b79f5) >>> 0;
   let mixed = Math.imul(next ^ (next >>> 15), 1 | next);
   mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
 
@@ -167,12 +167,19 @@ export const sampleClicks = (seed: number, count: number): SampleClick[] => {
   return clicks;
 };
 
+const byKey = (keyA: string, keyB: string) => {
+  if (keyA < keyB) return -1;
+  if (keyA > keyB) return 1;
+
+  return 0;
+};
+
 // counts as the server does: ties go to the first code or host, in SQL's
 // plain code order
 const byCountThenKey = (
   [keyA, countA]: [string, number],
   [keyB, countB]: [string, number]
-) => countB - countA || (keyA < keyB ? -1 : keyA > keyB ? 1 : 0);
+) => countB - countA || byKey(keyA, keyB);
 
 const countBy = (keys: (string | null)[]): [string, number][] => {
   const counts = new Map<string, number>();
@@ -283,11 +290,17 @@ const typed = (text: string, start: number, step: number, time: number) =>
 const isBetween = (time: number, start: number, length: number) =>
   time >= start && time < start + length;
 
+const createFocus = (time: number): TourCreateFrame['focus'] => {
+  if (time < REDIRECT_URL_AT) return 'slug';
+  if (time < BLUR_AT) return 'redirectUrl';
+
+  return null;
+};
+
 const createFrame = (time: number): TourCreateFrame => ({
   slug: typed(SLUG, SLUG_AT, SLUG_STEP, time),
   redirectUrl: typed(REDIRECT_URL, REDIRECT_URL_AT, REDIRECT_URL_STEP, time),
-  focus:
-    time < REDIRECT_URL_AT ? 'slug' : time < BLUR_AT ? 'redirectUrl' : null,
+  focus: createFocus(time),
   pressed: isBetween(time, CREATE_AT, PRESS_FOR)
 });
 
