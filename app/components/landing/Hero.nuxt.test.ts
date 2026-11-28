@@ -19,15 +19,19 @@ const mountLanding = async (route = '/') => {
   return mounted;
 };
 
-const main = () => {
-  const element = document.body.querySelector('main');
-  if (!element) throw new Error('Missing main');
+// sections follow the Hero on the page, so every claim is about the Hero's region
+const hero = () => {
+  const element = document.body.querySelector('main section');
+  if (!element) throw new Error('Missing Hero');
 
   return element;
 };
 
+const regionName = (region: Element) =>
+  document.getElementById(region.getAttribute('aria-labelledby') ?? '');
+
 const clickCopy = async () => {
-  const button = [...main().querySelectorAll('button')].find(
+  const button = [...hero().querySelectorAll('button')].find(
     (element) => element.textContent?.trim() === 'Copy'
   );
   if (!button) throw new Error('Missing Copy button');
@@ -35,7 +39,7 @@ const clickCopy = async () => {
   await new DOMWrapper(button).trigger('click');
 };
 
-const panelRows = () => [...main().querySelectorAll('li')];
+const panelRows = () => [...hero().querySelectorAll('li')];
 
 const rowTexts = () =>
   panelRows().map((row) =>
@@ -67,11 +71,24 @@ afterEach(() => {
   useState('auth:user').value = null;
 });
 
+describe('landing Hero', () => {
+  it.each([
+    ['/', 'Shorten your links,'],
+    ['/es', 'Acorta tus enlaces,']
+  ])('is a region named by its headline at %s', async (route, headline) => {
+    await mountLanding(route);
+
+    const name = regionName(hero());
+    expect(name?.tagName).toBe('H1');
+    expect(name?.textContent).toContain(headline);
+  });
+});
+
 describe('landing plate', () => {
   it('copies the full Short URL and confirms it in a toast', async () => {
     await mountLanding();
 
-    expect(main().textContent).toContain('skuz.link/github');
+    expect(hero().textContent).toContain('skuz.link/github');
 
     await clickCopy();
 
@@ -106,7 +123,7 @@ describe('landing example panel', () => {
   ])('labels the rows as samples at %s', async (route, label, clicks) => {
     await mountLanding(route);
 
-    expect(main().textContent).toContain(label);
+    expect(hero().textContent).toContain(label);
     expect(rowTexts()).toEqual([
       ['/github', 'https://github.com/skuzow', clicks],
       ['/repo', 'https://github.com/skuzow/skuz.link', '86'],
@@ -136,7 +153,7 @@ describe('landing example panel', () => {
 
 describe('landing Get started', () => {
   const getStartedHref = (label: string) =>
-    [...main().querySelectorAll('a')]
+    [...hero().querySelectorAll('a')]
       .find((element) => element.textContent?.trim() === label)
       ?.getAttribute('href');
 
