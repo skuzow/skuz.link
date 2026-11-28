@@ -771,13 +771,34 @@ describe('Statistics page', () => {
     const announced = () =>
       document.body.querySelector('[aria-live="polite"]')?.textContent?.trim();
 
-    // until the Clicks of the new filter have landed, or failed
+    // the address follows a filter only after its Clicks land, so every
+    // change of address the page starts is kept, for settle to wait on
+    let addressChanges: Promise<unknown>[] = [];
+
+    beforeEach(() => {
+      addressChanges = [];
+      const router = useRouter();
+      const replace = router.replace.bind(router);
+      vi.spyOn(router, 'replace').mockImplementation((to) => {
+        const change = replace(to);
+        addressChanges.push(change);
+        return change;
+      });
+    });
+
+    afterEach(() => {
+      vi.mocked(useRouter().replace).mockRestore();
+    });
+
+    // until the Clicks of the new filter have landed, or failed, and the
+    // address has followed
     const settle = async () => {
       await nextTick();
       await vi.waitFor(() =>
         expect(document.body.querySelector('[aria-busy="true"]')).toBeNull()
       );
       await flushPromises();
+      await Promise.all(addressChanges);
     };
 
     const pickRow = async (code: string) => {
