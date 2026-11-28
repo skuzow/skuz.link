@@ -25,7 +25,7 @@ A small pixel picture drawn from a Slug, which helps tell Links apart at a glanc
 _Avoid_: identicon, avatar, Link colour
 
 **Short URL**:
-The address people share: `skuz.link/` followed by a Slug.
+The address people share: `skuz.link/` followed by a Slug. When a Link's Slug changes, its old Short URL stops working, and any User can take the old Slug.
 _Avoid_: short link
 
 **Redirect URL**:
