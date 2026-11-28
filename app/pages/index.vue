@@ -5,5 +5,6 @@ seoMeta();
 <template>
   <SharedFadeIn class="pb-20">
     <LandingHero />
+    <LandingTour />
   </SharedFadeIn>
 </template>

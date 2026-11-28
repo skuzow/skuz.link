@@ -31,7 +31,24 @@
     },
     "subline": "Acortador de URLs simple, rápido y fiable. Toma el control de cada enlace que compartes.",
     "cta": "Empezar",
-    "example": "Ejemplo"
+    "example": "Ejemplo",
+    "tour": {
+      "title": {
+        "first": "Créalo, compártelo,",
+        "second": "míralo funcionar."
+      },
+      "subline": "Un link desde la primera tecla hasta sus primeros clics. Las pantallas son las de la app. Los datos son de ejemplo.",
+      "tabs": "Pasos de la demo",
+      "create": "Crear",
+      "share": "Compartir",
+      "watch": "Observar",
+      "markNote": "La marca del slug se dibuja a partir del slug mientras escribes.",
+      "visitor": "Un visitante lo abre",
+      "redirected": "Redirigido",
+      "map": "Mapa de ejemplo de clics por país",
+      "feed": "Últimos clics de ejemplo",
+      "sample": "Datos de ejemplo"
+    }
   },
   "error": {
     "notFound": {

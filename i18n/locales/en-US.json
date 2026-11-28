@@ -31,7 +31,24 @@
     },
     "subline": "Simple, fast, and reliable URL shortener. Take control of every link you share.",
     "cta": "Get started",
-    "example": "Example"
+    "example": "Example",
+    "tour": {
+      "title": {
+        "first": "Create it, share it,",
+        "second": "watch it work."
+      },
+      "subline": "One Link from the first keystroke to its first Clicks. The screens are the app's own. The data is a sample.",
+      "tabs": "Demo steps",
+      "create": "Create",
+      "share": "Share",
+      "watch": "Watch",
+      "markNote": "The Slug mark draws itself from the Slug as you type.",
+      "visitor": "Visitor opens it",
+      "redirected": "Redirected",
+      "map": "Sample map of Clicks by country",
+      "feed": "Latest sample Clicks",
+      "sample": "Sample data"
+    }
   },
   "error": {
     "notFound": {

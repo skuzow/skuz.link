@@ -1,23 +1,16 @@
-import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { DOMWrapper } from '@vue/test-utils';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { toast } from 'vue-sonner';
 import { isReservedLinkSlug } from '#layers/links/shared/domain/link.schema';
-import App from '@/app.vue';
 import { LANDING_EXAMPLE_LINKS } from '@/constants/landing.constant';
+import { regionName, setupLandingPage } from '@/testing/landing';
 
 vi.mock('vue-sonner', async (importOriginal) => ({
   ...(await importOriginal<typeof import('vue-sonner')>()),
   toast: { success: vi.fn(), error: vi.fn() }
 }));
 
-let mounted: Awaited<ReturnType<typeof mountSuspended>> | undefined;
-
-const mountLanding = async (route = '/') => {
-  mounted = await mountSuspended(App, { route, attachTo: document.body });
-
-  return mounted;
-};
+const { mountLanding } = setupLandingPage();
 
 // sections follow the Hero on the page, so every claim is about the Hero's region
 const hero = () => {
@@ -26,9 +19,6 @@ const hero = () => {
 
   return element;
 };
-
-const regionName = (region: Element) =>
-  document.getElementById(region.getAttribute('aria-labelledby') ?? '');
 
 const clickCopy = async () => {
   const button = [...hero().querySelectorAll('button')].find(
@@ -52,23 +42,9 @@ let writeText: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
   vi.clearAllMocks();
-  // better-auth calls fetch on an absolute URL, which registerEndpoint misses
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
-    Response.json({})
-  );
 
   writeText = vi.fn(() => Promise.resolve());
   vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
-});
-
-afterEach(() => {
-  // unmount before clearing the body, or Vue patches the cleared body
-  mounted?.unmount();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  document.body.innerHTML = '';
-  useState('auth:session').value = null;
-  useState('auth:user').value = null;
 });
 
 describe('landing Hero', () => {
