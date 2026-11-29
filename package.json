@@ -12,7 +12,6 @@
     "format:fix": "prettier --write .",
     "typecheck": "nuxi typecheck",
     "test": "vitest run",
-    "lighthouse": "node scripts/lighthouse/index.mjs",
     "auth:schema": "better-auth generate --config layers/auth/server/infrastructure/better-auth.ts --output layers/auth/server/infrastructure/schema.ts -y && prettier --write layers/auth/server/infrastructure/schema.ts",
     "db:generate": "drizzle-kit generate --config ./server/database/drizzle.config.ts",
     "db:migrate-local": "wrangler d1 migrations apply db --local",
@@ -49,7 +48,6 @@
   },
   "devDependencies": {
     "@iconify-json/pixelarticons": "^1.2.10",
-    "@lhci/cli": "0.16.1",
     "@nuxt/eslint": "^1.17.0",
     "@nuxt/test-utils": "^4.3.4",
     "@tailwindcss/typography": "^0.5.20",
