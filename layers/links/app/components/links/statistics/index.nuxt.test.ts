@@ -87,6 +87,12 @@ const holdAll = () => ({
   clicks: hold(getClicks)
 });
 
+// the next figures and Clicks, held open
+const holdFiguresAndClicks = () => ({
+  statistics: hold(getStatistics),
+  clicks: hold(getClicks)
+});
+
 let mounted: Awaited<ReturnType<typeof mountSuspended>> | undefined;
 let linksPage: Awaited<ReturnType<typeof mountSuspended>> | undefined;
 
@@ -159,6 +165,9 @@ const clients = () =>
       .map((element) => element.textContent?.trim())
       .join(' ')
   );
+
+// the Where cell's text, the second of each row
+const cities = () => rows().map((row) => row.children[1]?.textContent?.trim());
 
 // the From cell's text, the third of each row
 const froms = () => rows().map((row) => row.children[2]?.textContent?.trim());
@@ -541,15 +550,6 @@ describe('Statistics page', () => {
         clicks: makeClicksPage([makeClick({ id: 2, city: 'Lisbon' })])
       });
 
-      // the answers of both routes to the change, held open
-      const holdChange = () => ({
-        statistics: hold(getStatistics),
-        clicks: hold(getClicks)
-      });
-
-      const cities = () =>
-        rows().map((row) => row.children[1]?.textContent?.trim());
-
       // the Link answers after the others, so once it lands they have too
       const landLink = async (link: PromiseWithResolvers<Link>) => {
         link.resolve(repo());
@@ -563,7 +563,9 @@ describe('Statistics page', () => {
 
       // until the figures and the Clicks of the change have landed, and the
       // address has followed
-      const landChange = async (change: ReturnType<typeof holdChange>) => {
+      const landChange = async (
+        change: ReturnType<typeof holdFiguresAndClicks>
+      ) => {
         change.statistics.resolve(sevenDays().statistics);
         change.clicks.resolve(sevenDays().clicks);
         await vi.waitFor(() => expect(cities()).toHaveLength(1));
@@ -575,7 +577,7 @@ describe('Statistics page', () => {
       it('asks for 7 days, and keeps them when the first answer lands after them', async () => {
         const first = holdAll();
         await openPage();
-        const change = holdChange();
+        const change = holdFiguresAndClicks();
 
         rangeButton('7 days')?.click();
         await flushPromises();
@@ -597,7 +599,7 @@ describe('Statistics page', () => {
       it('shows 7 days once they land, when the first answer lands before them', async () => {
         const first = holdAll();
         await openPage();
-        const change = holdChange();
+        const change = holdFiguresAndClicks();
 
         rangeButton('7 days')?.click();
         await flushPromises();
@@ -620,7 +622,7 @@ describe('Statistics page', () => {
       it('asks for Show bots, and keeps it when the first answer lands after it', async () => {
         const first = holdAll();
         await openPage();
-        const change = holdChange();
+        const change = holdFiguresAndClicks();
 
         botsToggle()?.click();
         await flushPromises();
@@ -639,10 +641,25 @@ describe('Statistics page', () => {
         expect(currentQuery()).toEqual({ bots: 'true' });
       });
 
+      it('fetches the figures with a country cleared during the first load', async () => {
+        const first = holdAll();
+        await openPage('/links/link-1?country=ES');
+        await landLink(first.link);
+        const change = holdFiguresAndClicks();
+
+        document.body.querySelector<HTMLButtonElement>('h2 + button')?.click();
+        await flushPromises();
+        await landChange(change);
+
+        expect(figures()[0]).toEqual(['Clicks · 30 days', '7']);
+        expect(cities()).toEqual([expect.stringContaining('Lisbon')]);
+        expect(currentQuery()).toEqual({});
+      });
+
       it('fills the Summary with the Link of the first load after a change', async () => {
         const first = holdAll();
         const wrapper = await openPage();
-        const change = holdChange();
+        const change = holdFiguresAndClicks();
 
         rangeButton('7 days')?.click();
         await flushPromises();
@@ -680,6 +697,33 @@ describe('Statistics page', () => {
         expect(figures()[0]).toEqual(['Clicks · 30 days', '30']);
         expect(cities()).toEqual([expect.stringContaining('Madrid')]);
         expect(currentQuery()).toEqual({});
+        expect(useError().value).toBeUndefined();
+      });
+
+      it('keeps what a change during the first load brought when a later change fails', async () => {
+        const first = holdAll();
+        await openPage();
+        await landLink(first.link);
+        const change = holdFiguresAndClicks();
+        rangeButton('7 days')?.click();
+        await flushPromises();
+        await landChange(change);
+
+        // every time, because $fetch tries a failed GET twice
+        getStatistics.mockImplementation(() => {
+          throw createError({ statusCode: 500 });
+        });
+        getClicks.mockImplementation(() => thirtyDays().clicks);
+        await chooseRange('24h');
+
+        expect(toast.error).toHaveBeenCalledWith(
+          'Something went wrong with your links'
+        );
+        expect(pressedRanges()).toEqual(['7 days']);
+        expect(figures()[0]).toEqual(['Clicks · 7 days', '7']);
+        expect(cities()).toEqual([expect.stringContaining('Lisbon')]);
+        expect(rangesAsked(getClicks)).toEqual(['30d', '7d', '24h']);
+        expect(currentQuery()).toEqual({ range: '7d' });
         expect(useError().value).toBeUndefined();
       });
     });
@@ -1504,9 +1548,6 @@ describe('Statistics page', () => {
     const aftersAsked = () =>
       getClicks.mock.calls.map(([event]) => getQuery(event).after);
 
-    const cities = () =>
-      rows().map((row) => row.children[1]?.textContent?.trim());
-
     // the words at the end of the summary's strip, beside "Statistics"
     const liveState = () =>
       document.body
@@ -1630,10 +1671,7 @@ describe('Statistics page', () => {
       const first = holdAll();
       await openPage();
       first.link.resolve(makeLink({ id: 'link-1', slug: 'repo' }));
-      const change = {
-        statistics: hold(getStatistics),
-        clicks: hold(getClicks)
-      };
+      const change = holdFiguresAndClicks();
 
       rangeButton('7 days')?.click();
       await flushPromises();

@@ -178,20 +178,25 @@ export const useLinkStatistics = async (id: string) => {
     return router.replace({ query });
   };
 
-  // the first load is the first request, so a change makes the parts of it
-  // still in flight stale, and they never land
+  // the parts of the first load a change dropped before they landed
+  const dropped = new Set<typeof statisticsData | typeof clicksData>();
+
+  // a change outdates the first load, so the parts of it still in flight
+  // are dropped and never land
   const dropFirstLoad = () => {
     for (const data of [statisticsData, clicksData]) {
-      if (data.status.value === 'pending') data.clear();
+      if (data.status.value !== 'pending') continue;
+
+      data.clear();
+      dropped.add(data);
     }
   };
 
   // a failed change goes back to the first load, so the parts of it that
   // were dropped are asked for again, with the first load's filter
   const resumeFirstLoad = () => {
-    for (const data of [statisticsData, clicksData]) {
-      if (data.status.value === 'idle') void data.refresh();
-    }
+    for (const data of dropped) void data.refresh();
+    dropped.clear();
   };
 
   // the figures follow the range and bots, so a new country alone fetches
@@ -225,6 +230,8 @@ export const useLinkStatistics = async (id: string) => {
 
       if (nextStatistics) statisticsData.data.value = nextStatistics;
       clicksData.data.value = nextClicks;
+      // what the change brought stands in for the first load
+      dropped.clear();
       country.value = next.country;
       listVersion++;
       shownFilter = next;
