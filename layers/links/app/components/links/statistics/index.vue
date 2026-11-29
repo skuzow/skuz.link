@@ -9,10 +9,12 @@ import { LINKS_ROUTE } from '#layers/links/app/constants/links.constant';
 import { linkHueStyle } from '#layers/links/app/lib/slugMark';
 import ArrowLeftIcon from '~icons/pixelarticons/arrow-left';
 
+// on a first load from inside the app, the Link, the figures and the Clicks
+// are each missing until they land, and Skeletons stand in for them
 const props = defineProps<{
-  link: Link;
-  statistics: LinkStatistics;
-  clicks: Click[];
+  link?: Link;
+  statistics?: LinkStatistics;
+  clicks?: Click[];
   hasMore: boolean;
   // the figures and the first page load again
   loading: boolean;
@@ -38,22 +40,31 @@ defineEmits<{
 const range = defineModel<ClickRange>('range', { required: true });
 const bots = defineModel<boolean>('bots', { required: true });
 
-// the Clicks the list can show: the range's, or the picked country's
-const total = computed(() =>
-  props.country
+// the Clicks the list can show: the range's, or the picked country's;
+// unknown until the figures land
+const total = computed(() => {
+  if (!props.statistics) return undefined;
+
+  return props.country
     ? (props.statistics.countryClicks.find(
         (entry) => entry.country === props.country
       )?.clicks ?? 0)
-    : props.statistics.rangeClicks
-);
+    : props.statistics.rangeClicks;
+});
 
-// the whole page takes its Slug mark's colour in place of cyan
-const hueStyle = computed(() => linkHueStyle(props.link.slug));
+// the whole page takes its Slug mark's colour in place of cyan, once there
+// is a Link to take it from
+const hueStyle = computed(() =>
+  props.link ? linkHueStyle(props.link.slug) : undefined
+);
 </script>
 
 <template>
   <div
-    class="link-hue selection:bg-signal selection:text-background flex flex-col gap-3"
+    :class="[
+      'selection:bg-signal selection:text-background flex flex-col gap-3',
+      link && 'link-hue'
+    ]"
     :style="hueStyle"
   >
     <UiButton variant="link" as-child class="mb-3 self-start">

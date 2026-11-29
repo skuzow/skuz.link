@@ -10,6 +10,8 @@ const props = defineProps<{
   max: number;
   // the country the Click list is filtered to, if any
   picked?: string;
+  // the counts are still on their way, so there are no steps to show
+  loading?: boolean;
 }>();
 
 const emit = defineEmits<{ pick: [country: string] }>();
@@ -118,7 +120,10 @@ const leave = () => {
       @pointerleave="leave"
     />
 
+    <!-- the legend's empty line, until the counts land -->
+    <div v-if="loading" class="mt-4 h-[11px]" />
     <ul
+      v-else
       :aria-label="$t('links.statistics.countries.legend')"
       class="type-chip text-faint-foreground mt-4 flex flex-wrap items-center gap-x-4 gap-y-2"
     >

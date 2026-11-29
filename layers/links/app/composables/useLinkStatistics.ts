@@ -40,6 +40,8 @@ const readCountry = (value: unknown): string | undefined => {
 
 type FetchFailure = Error & { statusMessage?: string };
 
+type LoadFailure = { status?: number; statusText?: string };
+
 const isNotFound = (error: unknown): error is FetchFailure =>
   error instanceof Error && 'statusCode' in error && error.statusCode === 404;
 
@@ -78,32 +80,85 @@ export const useLinkStatistics = async (id: string) => {
     country: country.value
   });
 
-  const [linkData, statisticsData, clicksData] = await Promise.all([
-    useAsyncData(`links:${id}`, () => linkApi.get(id)),
-    useAsyncData(`links:${id}:statistics`, () =>
-      linkApi.getStatistics(id, { range: range.value, bots: bots.value })
-    ),
-    useAsyncData(`links:${id}:clicks`, () => linkApi.getClicks(id, filter()))
-  ]);
+  // the filter of the figures and Clicks on screen, and the latest one asked
+  // for; only the latest choice lands when several are in flight
+  let shownFilter = filter();
+  let wantedFilter = shownFilter;
+  let latest = 0;
+  // bumped whenever the list starts again from its first page, so a page
+  // that was in flight for the old list never lands on the new one
+  let listVersion = 0;
 
-  // fatal, so a 404 shows the not-found ErrorPage and anything else the
-  // ErrorPage with its status
-  const error =
+  // leaving the page makes every request in flight stale: the next visit
+  // keeps its figures and Clicks under the same keys, so none may land there
+  onScopeDispose(() => {
+    latest++;
+    listVersion++;
+  });
+
+  // the Link from the Links list stands in until the fetched one lands
+  const heldLink = findHeldLink(id);
+
+  // lazy, so a navigation inside the app opens the page at once and each
+  // part fills in as its data lands. The server waits for all three anyway,
+  // so a reload or a new tab arrives with its data
+  const linkData = useAsyncData(`links:${id}`, () => linkApi.get(id), {
+    lazy: true,
+    default: () => heldLink
+  });
+  const statisticsData = useAsyncData(
+    `links:${id}:statistics`,
+    () => linkApi.getStatistics(id, { range: range.value, bots: bots.value }),
+    { lazy: true }
+  );
+  const clicksData = useAsyncData(
+    `links:${id}:clicks`,
+    () => linkApi.getClicks(id, filter()),
+    { lazy: true }
+  );
+
+  const firstLoadError = () =>
     linkData.error.value ??
     statisticsData.error.value ??
     clicksData.error.value;
-  if (error || !linkData.data.value || !statisticsData.data.value) {
-    throw createError({
-      status: error?.status ?? 500,
-      statusText: error?.statusText,
-      fatal: true
-    });
+
+  // fatal, so a 404 shows the not-found ErrorPage and anything else the
+  // ErrorPage with its status
+  const fatalError = (error: LoadFailure | undefined) => ({
+    status: error?.status ?? 500,
+    statusText: error?.statusText,
+    fatal: true
+  });
+
+  // inside the app the page has already opened, so the ErrorPage takes its
+  // place when the first load fails. Watched before the await, while the
+  // page's scope is still active, so the watch stops with the page
+  watch(firstLoadError, (error) => {
+    if (error) showError(fatalError(error));
+  });
+
+  await Promise.all([linkData, statisticsData, clicksData]);
+
+  // on the server the page renders only once all three have landed
+  if (
+    import.meta.server &&
+    (firstLoadError() || !linkData.data.value || !statisticsData.data.value)
+  ) {
+    throw createError(fatalError(firstLoadError()));
   }
 
-  const link = computed(() => linkData.data.value!);
-  const statistics = computed(() => statisticsData.data.value!);
-  const clicks = computed(() => clicksData.data.value?.clicks ?? []);
+  // each is missing until it lands; the Link isn't while the app holds it
+  const link = computed(() => linkData.data.value);
+  const statistics = computed(() => statisticsData.data.value);
+  const clicks = computed(() => clicksData.data.value?.clicks);
   const hasMore = computed(() => !!clicksData.data.value?.cursor);
+  // the first figures and Clicks are still on their way
+  const isFirstLoading = computed(
+    () => !statisticsData.data.value || !clicksData.data.value
+  );
+
+  // the Clicks shown, none until they land
+  const shownClicks = () => clicks.value ?? [];
 
   // the defaults, 30 days, no Bots and every country, stay out of the
   // address, and a change replaces the current entry, so Back still returns
@@ -123,21 +178,37 @@ export const useLinkStatistics = async (id: string) => {
     return router.replace({ query });
   };
 
-  // the filter of the figures and Clicks on screen, and the latest one asked
-  // for; only the latest choice lands when several are in flight
-  let shownFilter = filter();
-  let wantedFilter = shownFilter;
-  let latest = 0;
-  // bumped whenever the list starts again from its first page, so a page
-  // that was in flight for the old list never lands on the new one
-  let listVersion = 0;
+  // the parts of the first load a change dropped before they landed
+  const dropped = new Set<typeof statisticsData | typeof clicksData>();
+
+  // a change outdates the first load, so the parts of it still in flight
+  // are dropped and never land
+  const dropFirstLoad = () => {
+    for (const data of [statisticsData, clicksData]) {
+      if (data.status.value !== 'pending') continue;
+
+      data.clear();
+      dropped.add(data);
+    }
+  };
+
+  // a failed change goes back to the first load, so the parts of it that
+  // were dropped are asked for again, with the first load's filter
+  const resumeFirstLoad = () => {
+    for (const data of dropped) void data.refresh();
+    dropped.clear();
+  };
 
   // the figures follow the range and bots, so a new country alone fetches
-  // only the first page; anything else fetches the figures with it
+  // only the first page; anything else, or figures still to come, fetches
+  // the figures with it
   const applyFilter = async (next: ClickListFilter) => {
     const request = ++latest;
+    dropFirstLoad();
     const withStatistics =
-      next.range !== shownFilter.range || next.bots !== shownFilter.bots;
+      !statisticsData.data.value ||
+      next.range !== shownFilter.range ||
+      next.bots !== shownFilter.bots;
 
     wantedFilter = next;
     range.value = next.range;
@@ -159,6 +230,8 @@ export const useLinkStatistics = async (id: string) => {
 
       if (nextStatistics) statisticsData.data.value = nextStatistics;
       clicksData.data.value = nextClicks;
+      // what the change brought stands in for the first load
+      dropped.clear();
       country.value = next.country;
       listVersion++;
       shownFilter = next;
@@ -169,6 +242,7 @@ export const useLinkStatistics = async (id: string) => {
       wantedFilter = shownFilter;
       range.value = shownFilter.range;
       bots.value = shownFilter.bots;
+      resumeFirstLoad();
       showFailure(error);
       return;
     } finally {
@@ -221,10 +295,10 @@ export const useLinkStatistics = async (id: string) => {
 
       // a Click saved late may already have come in through a refresh, and
       // sit below the page in time
-      const shownIds = new Set(clicks.value.map((click) => click.id));
+      const shownIds = new Set(shownClicks().map((click) => click.id));
       clicksData.data.value = {
         clicks: [
-          ...clicks.value,
+          ...shownClicks(),
           ...page.clicks.filter((click) => !shownIds.has(click.id))
         ].sort(byNewest),
         cursor: page.cursor
@@ -243,8 +317,8 @@ export const useLinkStatistics = async (id: string) => {
   // so one saved late can be older than the newest Click shown. None while
   // the list is empty, so the first page comes whole
   const lastSavedShown = () =>
-    clicks.value.length > 0
-      ? Math.max(...clicks.value.map((click) => click.id))
+    shownClicks().length > 0
+      ? Math.max(...shownClicks().map((click) => click.id))
       : undefined;
 
   // one at a time, so two refreshes never bring the same Clicks in
@@ -285,7 +359,7 @@ export const useLinkStatistics = async (id: string) => {
 
       statisticsData.data.value = nextStatistics;
       if (firstPage) {
-        const shownIds = new Set(clicks.value.map((click) => click.id));
+        const shownIds = new Set(shownClicks().map((click) => click.id));
 
         clicksData.data.value = firstPage;
         freshIds.value = new Set(
@@ -298,10 +372,10 @@ export const useLinkStatistics = async (id: string) => {
       } else {
         // the server counts only the Clicks since the range's start, so the
         // rows older than it go
-        const inRange = clicks.value.filter(
+        const inRange = shownClicks().filter(
           (click) => new Date(click.createdAt).getTime() >= start
         );
-        const hasLeftRange = inRange.length < clicks.value.length;
+        const hasLeftRange = inRange.length < shownClicks().length;
 
         // every Click past Load more's cursor is older still, so the cursor
         // goes with them, and a Load more in flight lands nothing
@@ -314,6 +388,8 @@ export const useLinkStatistics = async (id: string) => {
       }
       refreshes.value++;
     } catch (error) {
+      if (version !== listVersion) return;
+
       if (isNotFound(error)) showNotFound(error);
     } finally {
       isRefreshing = false;
@@ -328,6 +404,7 @@ export const useLinkStatistics = async (id: string) => {
     range,
     bots,
     country,
+    isFirstLoading,
     isLoading,
     isFiltering,
     isLoadingMore,
