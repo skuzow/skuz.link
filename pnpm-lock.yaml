@@ -272,9 +272,6 @@ importers:
       i18n-iso-countries:
         specifier: ^7.14.0
         version: 7.14.0
-      lighthouse:
-        specifier: 13.6.0
-        version: 13.6.0(proxy-agent@8.0.3(supports-color@10.2.2))(rollup@4.67.3)(supports-color@10.2.2)
       lint-staged:
         specifier: ^17.6.0
         version: 17.6.0
