@@ -12,6 +12,7 @@ const {
   range,
   bots,
   country,
+  isFirstLoading,
   isLoading,
   isFiltering,
   isLoadingMore,
@@ -25,11 +26,16 @@ const {
   refreshes
 } = await useLinkStatistics(String(route.params.id));
 
-// after the await, so the interval stops with the page
-const { isPaused } = useLiveRefresh(refresh);
+// after the await, so the interval stops with the page; it waits for the
+// first figures and Clicks
+const { isPaused } = useLiveRefresh(refresh, () => !isFirstLoading.value);
 
+// the Short URL once there is a Link to name it
 seoMeta({
-  title: $t('links.statistics.meta.title', { slug: link.value.slug })
+  title: () =>
+    link.value
+      ? $t('links.statistics.meta.title', { slug: link.value.slug })
+      : $t('links.statistics.title')
 });
 </script>
 

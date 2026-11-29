@@ -7,7 +7,8 @@ import type { HTMLAttributes } from 'vue';
 import { cn } from '#layers/base/app/lib/utils';
 
 const props = defineProps<{
-  statistics: LinkStatistics;
+  // missing on a first load, until the figures land
+  statistics?: LinkStatistics;
   range: ClickRange;
   loading: boolean;
   // two by two at every width, as in a panel too narrow for four across
@@ -17,33 +18,41 @@ const props = defineProps<{
 
 const { t, n } = useI18n();
 
-const figures = computed(() => [
-  {
-    key: t('links.statistics.figures.rangeClicks', {
-      range: t(`links.statistics.range.${props.range}`)
-    }),
-    value: n(props.statistics.rangeClicks)
-  },
-  {
-    key: t('links.statistics.figures.lifetimeClicks'),
-    value: n(props.statistics.clickCount)
-  },
-  {
-    key: t('links.statistics.figures.countries'),
-    value: n(props.statistics.countries)
-  },
-  {
-    key: t('links.statistics.figures.topReferrer'),
-    value: props.statistics.topReferrer ?? '—',
-    isNone: !props.statistics.topReferrer
-  }
-]);
+const isBusy = computed(() => props.loading || !props.statistics);
+
+// each key is real while its value loads, so the first already names the
+// range
+const figures = computed(() => {
+  const statistics = props.statistics;
+
+  return [
+    {
+      key: t('links.statistics.figures.rangeClicks', {
+        range: t(`links.statistics.range.${props.range}`)
+      }),
+      value: statistics && n(statistics.rangeClicks)
+    },
+    {
+      key: t('links.statistics.figures.lifetimeClicks'),
+      value: statistics && n(statistics.clickCount)
+    },
+    {
+      key: t('links.statistics.figures.countries'),
+      value: statistics && n(statistics.countries)
+    },
+    {
+      key: t('links.statistics.figures.topReferrer'),
+      value: statistics && (statistics.topReferrer ?? '—'),
+      isNone: !!statistics && !statistics.topReferrer
+    }
+  ];
+});
 </script>
 
 <template>
   <!-- two by two below md, split by hairlines -->
   <dl
-    :aria-busy="loading"
+    :aria-busy="isBusy"
     :class="
       cn('grid grid-cols-2 border-t', !square && 'md:grid-cols-4', props.class)
     "
@@ -64,9 +73,9 @@ const figures = computed(() => [
           'truncate font-mono text-xl/6 font-medium tabular-nums',
           figure.isNone ? 'text-faint-foreground' : 'text-foreground'
         ]"
-        :title="loading ? undefined : figure.value"
+        :title="isBusy ? undefined : figure.value"
       >
-        <UiSkeleton v-if="loading" class="h-6 w-16" />
+        <UiSkeleton v-if="isBusy" class="h-6 w-16" />
         <template v-else>{{ figure.value }}</template>
       </dd>
     </div>

@@ -1,7 +1,16 @@
 import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime';
 import { flushPromises } from '@vue/test-utils';
 import { getQuery, type H3Event } from 'h3';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock
+} from 'vitest';
+import { defineComponent, h } from 'vue';
 import { toast } from 'vue-sonner';
 import type {
   ClicksPage,
@@ -22,18 +31,29 @@ vi.mock('vue-sonner', async (importOriginal) => ({
   toast: { success: vi.fn(), error: vi.fn() }
 }));
 
-const getLink = vi.fn((): Link =>
+// each route may answer at once, or hold its answer open with a promise
+type Route<T> = Mock<(event: H3Event) => T | Promise<T>>;
+
+const getLink: Route<Link> = vi.fn(() =>
   makeLink({
     id: 'link-1',
     slug: 'repo',
     redirectUrl: 'https://example.com/repo'
   })
 );
-const getClicks = vi.fn((_event: H3Event): ClicksPage => makeClicksPage());
-const getStatistics = vi.fn((_event: H3Event): LinkStatistics =>
-  makeStatistics()
-);
+const getClicks: Route<ClicksPage> = vi.fn(() => makeClicksPage());
+const getStatistics: Route<LinkStatistics> = vi.fn(() => makeStatistics());
 
+// the Links list, which the Links page holds when Statistics opens from it
+const LINKS = [
+  makeLink({
+    id: 'link-1',
+    slug: 'repo',
+    redirectUrl: 'https://example.com/repo'
+  })
+];
+
+registerEndpoint('/api/links', { method: 'GET', handler: () => LINKS });
 registerEndpoint('/api/links/link-1', { method: 'GET', handler: getLink });
 registerEndpoint('/api/links/link-1/clicks', {
   method: 'GET',
@@ -52,9 +72,40 @@ const rangesAsked = (route: typeof getClicks | typeof getStatistics) =>
 const botsAsked = (route: typeof getClicks | typeof getStatistics) =>
   route.mock.calls.map(([event]) => getQuery(event).bots);
 
-let mounted: Awaited<ReturnType<typeof mountSuspended>> | undefined;
+// holds a route's next answer open, for the test to give or fail later
+const hold = <T>(route: Route<T>) => {
+  const answer = Promise.withResolvers<T>();
+  route.mockImplementationOnce(() => answer.promise);
 
-const mountPage = async (
+  return answer;
+};
+
+// the answers of all three routes, held open
+const holdAll = () => ({
+  link: hold(getLink),
+  statistics: hold(getStatistics),
+  clicks: hold(getClicks)
+});
+
+let mounted: Awaited<ReturnType<typeof mountSuspended>> | undefined;
+let linksPage: Awaited<ReturnType<typeof mountSuspended>> | undefined;
+
+// as the Links page does, so the app holds the Links list when Statistics
+// opens from it
+const holdLinksList = async () => {
+  linksPage = await mountSuspended(
+    defineComponent({
+      async setup() {
+        await useLinks();
+
+        return () => h('div');
+      }
+    })
+  );
+};
+
+// the page as it opens, whether or not the routes have answered
+const openPage = async (
   route = '/links/link-1',
   stubs: Record<string, boolean> = {}
 ) => {
@@ -68,10 +119,29 @@ const mountPage = async (
   return mounted;
 };
 
+// until the first load has landed and no part of the page is busy. Checked
+// with no interval, so a faked interval doesn't move on while it waits
+const untilLanded = async () => {
+  await vi.waitFor(
+    () => expect(document.body.querySelector('[aria-busy="true"]')).toBeNull(),
+    { interval: 0 }
+  );
+  await flushPromises();
+};
+
+// the page once its first load has landed
+const mountPage = async (route?: string) => {
+  const wrapper = await openPage(route);
+  await untilLanded();
+
+  return wrapper;
+};
+
 // in the app, a fatal error swaps the page for the ErrorPage; a mounted page
 // would go on to render without its data, so its content is stubbed
 const mountFailingPage = async () => {
-  await mountPage('/links/link-1', { LinksStatistics: true });
+  await openPage('/links/link-1', { LinksStatistics: true });
+  await vi.waitFor(() => expect(useError().value).toBeDefined());
 
   return useError().value;
 };
@@ -154,7 +224,12 @@ const pressedRanges = () =>
     .filter((button) => button.getAttribute('aria-pressed') === 'true')
     .map((button) => button.getAttribute('aria-label'));
 
-// until the figures and the Clicks of the new range have landed, or failed
+// the address follows a filter only after its Clicks land, so every
+// change of address the page starts is kept, for a test to wait on
+let addressChanges: Promise<unknown>[] = [];
+
+// until the figures and the Clicks of the new range have landed, or failed,
+// and the address has followed
 const chooseRange = async (name: string) => {
   rangeButton(name)?.click();
   await nextTick();
@@ -162,6 +237,7 @@ const chooseRange = async (name: string) => {
     expect(document.body.querySelector('[aria-busy="true"]')).toBeNull()
   );
   await flushPromises();
+  await Promise.all(addressChanges);
 };
 
 const botsToggle = () =>
@@ -169,7 +245,8 @@ const botsToggle = () =>
     (button) => button.textContent?.trim() === 'Show bots'
   );
 
-// until the figures and the Clicks with or without Bots have landed, or failed
+// until the figures and the Clicks with or without Bots have landed, or
+// failed, and the address has followed
 const toggleBots = async () => {
   botsToggle()?.click();
   await nextTick();
@@ -177,6 +254,7 @@ const toggleBots = async () => {
     expect(document.body.querySelector('[aria-busy="true"]')).toBeNull()
   );
   await flushPromises();
+  await Promise.all(addressChanges);
 };
 
 const loadMoreButton = () =>
@@ -214,14 +292,28 @@ beforeEach(() => {
   });
   clearNuxtData();
   useState('auth:session').value = { token: 'session-token' };
+  // drops an answer a test held and never asked for
+  getLink.mockReset();
   getClicks.mockReset().mockReturnValue(makeClicksPage());
   getStatistics.mockReset().mockReturnValue(makeStatistics());
+
+  addressChanges = [];
+  const router = useRouter();
+  const replace = router.replace.bind(router);
+  vi.spyOn(router, 'replace').mockImplementation((to) => {
+    const change = replace(to);
+    addressChanges.push(change);
+    return change;
+  });
 });
 
 afterEach(() => {
+  vi.mocked(useRouter().replace).mockRestore();
   // unmount before clearing the body, or Vue patches the cleared body
   mounted?.unmount();
   mounted = undefined;
+  linksPage?.unmount();
+  linksPage = undefined;
   vi.useRealTimers();
   clearError();
   useState('auth:session').value = null;
@@ -254,6 +346,187 @@ describe('Statistics page', () => {
     await vi.waitFor(() =>
       expect(document.title).toBe('Statistics for skuz.link/repo - skuz.link')
     );
+  });
+
+  describe('first load', () => {
+    const readout = () => document.body.querySelector('dl');
+
+    const clickList = () => document.body.querySelector('table');
+
+    // the page holds the way back, so the hue reaches everything under it
+    const page = () => backLink()?.parentElement;
+
+    const repo = () =>
+      makeLink({
+        id: 'link-1',
+        slug: 'repo',
+        redirectUrl: 'https://example.com/repo'
+      });
+
+    it('opens before the routes answer, with the figures, the countries and the Clicks busy', async () => {
+      holdAll();
+
+      const wrapper = await openPage();
+
+      expect(wrapper.text()).toContain('Statistics');
+      expect(backLink()?.getAttribute('href')).toBe('/links');
+      expect(readout()?.getAttribute('aria-busy')).toBe('true');
+      expect(figures()).toEqual([
+        ['Clicks · 30 days', ''],
+        ['Lifetime Clicks', ''],
+        ['Countries', ''],
+        ['Top referrer', '']
+      ]);
+      expect(countryList()?.getAttribute('aria-busy')).toBe('true');
+      expect(countryRows()).toEqual([]);
+      expect(clickList()?.getAttribute('aria-busy')).toBe('true');
+      expect(document.body.querySelector('tbody time')).toBeNull();
+      expect(wrapper.text()).not.toContain('No Clicks in this range');
+    });
+
+    it('shows the Link the Links list holds at once, in its colour and in the title', async () => {
+      await holdLinksList();
+      const { link } = holdAll();
+
+      const wrapper = await openPage();
+
+      expect(wrapper.find('h1').text()).toBe('skuz.link/repo');
+      expect(wrapper.text()).toContain('https://example.com/repo');
+      expect(page()?.classList).toContain('link-hue');
+      expect(page()?.style.getPropertyValue('--link-hue')).toBe(
+        'var(--hue-gold)'
+      );
+      await vi.waitFor(() =>
+        expect(document.title).toBe('Statistics for skuz.link/repo - skuz.link')
+      );
+
+      // the fetched Link takes the held one's place
+      link.resolve(
+        makeLink({
+          id: 'link-1',
+          slug: 'repo',
+          redirectUrl: 'https://example.com/repo-moved'
+        })
+      );
+
+      await vi.waitFor(() =>
+        expect(wrapper.text()).toContain('https://example.com/repo-moved')
+      );
+    });
+
+    it('shows no Short URL and no Link colour until the Link lands, when no Link is held', async () => {
+      const { link } = holdAll();
+
+      const wrapper = await openPage();
+
+      expect(wrapper.find('h1').text()).toBe('');
+      expect(wrapper.text()).not.toContain('https://example.com/repo');
+      expect(page()?.classList).not.toContain('link-hue');
+      expect(page()?.style.getPropertyValue('--link-hue')).toBe('');
+      await vi.waitFor(() =>
+        expect(document.title).toBe('Statistics - skuz.link')
+      );
+
+      link.resolve(repo());
+
+      await vi.waitFor(() =>
+        expect(wrapper.find('h1').text()).toBe('skuz.link/repo')
+      );
+      expect(wrapper.text()).toContain('https://example.com/repo');
+      expect(page()?.classList).toContain('link-hue');
+      expect(page()?.style.getPropertyValue('--link-hue')).toBe(
+        'var(--hue-gold)'
+      );
+      await vi.waitFor(() =>
+        expect(document.title).toBe('Statistics for skuz.link/repo - skuz.link')
+      );
+    });
+
+    it('fills the Readout and the map when the figures land, while the Click list waits', async () => {
+      const { link, statistics } = holdAll();
+      await openPage();
+
+      link.resolve(repo());
+      statistics.resolve(
+        makeStatistics({
+          rangeClicks: 1,
+          clickCount: 5,
+          countries: 1,
+          topReferrer: 'news.ycombinator.com',
+          countryClicks: [{ country: 'ES', clicks: 1 }]
+        })
+      );
+
+      await vi.waitFor(() =>
+        expect(readout()?.getAttribute('aria-busy')).toBe('false')
+      );
+      expect(figures()).toEqual([
+        ['Clicks · 30 days', '1'],
+        ['Lifetime Clicks', '5'],
+        ['Countries', '1'],
+        ['Top referrer', 'news.ycombinator.com']
+      ]);
+      expect(mapStrip()).toEqual(['Clicks by country', '1 country']);
+      expect(legend()).toEqual(['None', '1+']);
+      expect(countryRows()).toEqual(['ES Spain 1']);
+      expect(clickList()?.getAttribute('aria-busy')).toBe('true');
+      expect(document.body.querySelector('tbody time')).toBeNull();
+    });
+
+    it('fills the Click list when the Clicks land, while the figures wait', async () => {
+      const { link, clicks } = holdAll();
+      const wrapper = await openPage();
+
+      link.resolve(repo());
+      clicks.resolve(makeClicksPage([makeClick({ id: 1, city: 'Madrid' })]));
+
+      await vi.waitFor(() =>
+        expect(clickList()?.getAttribute('aria-busy')).toBe('false')
+      );
+      expect(rows()).toHaveLength(1);
+      expect(rows()[0]?.textContent).toContain('Madrid');
+      // the count waits for the figures, so it never reads a wrong total
+      expect(wrapper.text()).not.toMatch(/\d+ of \d+/);
+      expect(readout()?.getAttribute('aria-busy')).toBe('true');
+      expect(countryList()?.getAttribute('aria-busy')).toBe('true');
+      expect(countryRows()).toEqual([]);
+      expect(legend()).toEqual([]);
+    });
+
+    it('loads afresh behind Skeletons when the page opens a second time', async () => {
+      getStatistics.mockReturnValue(makeStatistics({ rangeClicks: 3 }));
+      getClicks.mockReturnValue(
+        makeClicksPage([makeClick({ id: 1, city: 'Madrid' })])
+      );
+      await mountPage();
+      mounted?.unmount();
+      mounted = undefined;
+      await flushPromises();
+
+      holdAll();
+      const wrapper = await openPage();
+
+      expect(getLink).toHaveBeenCalledTimes(2);
+      expect(getStatistics).toHaveBeenCalledTimes(2);
+      expect(getClicks).toHaveBeenCalledTimes(2);
+      expect(readout()?.getAttribute('aria-busy')).toBe('true');
+      expect(figures()[0]).toEqual(['Clicks · 30 days', '']);
+      expect(clickList()?.getAttribute('aria-busy')).toBe('true');
+      expect(wrapper.text()).not.toContain('Madrid');
+    });
+
+    it('shows the range, Show bots and the country from the address while it loads', async () => {
+      holdAll();
+
+      await openPage('/links/link-1?range=7d&bots=true&country=ES');
+
+      expect(pressedRanges()).toEqual(['7 days']);
+      expect(figures()[0]?.[0]).toBe('Clicks · 7 days');
+      expect(botsToggle()?.getAttribute('aria-pressed')).toBe('true');
+      expect(
+        document.body.querySelector('h2 + button')?.textContent?.trim()
+      ).toBe('Spain');
+    });
   });
 
   it('lists each Click with its time and place, newest first', async () => {
@@ -771,25 +1044,6 @@ describe('Statistics page', () => {
     const announced = () =>
       document.body.querySelector('[aria-live="polite"]')?.textContent?.trim();
 
-    // the address follows a filter only after its Clicks land, so every
-    // change of address the page starts is kept, for settle to wait on
-    let addressChanges: Promise<unknown>[] = [];
-
-    beforeEach(() => {
-      addressChanges = [];
-      const router = useRouter();
-      const replace = router.replace.bind(router);
-      vi.spyOn(router, 'replace').mockImplementation((to) => {
-        const change = replace(to);
-        addressChanges.push(change);
-        return change;
-      });
-    });
-
-    afterEach(() => {
-      vi.mocked(useRouter().replace).mockRestore();
-    });
-
     // until the Clicks of the new filter have landed, or failed, and the
     // address has followed
     const settle = async () => {
@@ -1188,6 +1442,107 @@ describe('Statistics page', () => {
       expect(figures()[0]).toEqual(['Clicks · 7 days', '4']);
     });
 
+    it('asks for the first refresh 30 seconds after the first load lands', async () => {
+      const { link, statistics, clicks } = holdAll();
+      await openPage();
+
+      vi.advanceTimersByTime(60_000);
+      await flushPromises();
+
+      expect(getStatistics).toHaveBeenCalledTimes(1);
+      expect(getClicks).toHaveBeenCalledTimes(1);
+
+      link.resolve(makeLink({ id: 'link-1', slug: 'repo' }));
+      statistics.resolve(makeStatistics());
+      clicks.resolve(makeClicksPage([makeClick({ id: 12, city: 'Madrid' })]));
+      await untilLanded();
+
+      vi.advanceTimersByTime(29_999);
+      await flushPromises();
+
+      expect(getStatistics).toHaveBeenCalledTimes(1);
+      expect(getClicks).toHaveBeenCalledTimes(1);
+
+      vi.advanceTimersByTime(1);
+      await vi.waitFor(() => expect(getClicks).toHaveBeenCalledTimes(2));
+
+      expect(getStatistics).toHaveBeenCalledTimes(2);
+      expect(aftersAsked()).toEqual([undefined, '12']);
+    });
+
+    it('reads Paused while the tab is hidden during the first load, and asks nothing when it shows before the load lands', async () => {
+      const { link, statistics, clicks } = holdAll();
+      await openPage();
+
+      setVisibility('hidden');
+      await nextTick();
+
+      expect(liveState()).toBe('Paused');
+
+      setVisibility('visible');
+      await flushPromises();
+
+      expect(liveState()).toBe('Live');
+      expect(getStatistics).toHaveBeenCalledTimes(1);
+      expect(getClicks).toHaveBeenCalledTimes(1);
+
+      link.resolve(makeLink({ id: 'link-1', slug: 'repo' }));
+      statistics.resolve(makeStatistics());
+      clicks.resolve(makeClicksPage());
+      await untilLanded();
+
+      expect(getStatistics).toHaveBeenCalledTimes(1);
+      expect(getClicks).toHaveBeenCalledTimes(1);
+    });
+
+    it('lands nothing from a refresh in flight on the next visit', async () => {
+      await mountPage();
+
+      const late = hold(getStatistics);
+      vi.advanceTimersByTime(30_000);
+      await vi.waitFor(() => expect(getStatistics).toHaveBeenCalledTimes(2));
+      mounted?.unmount();
+      mounted = undefined;
+
+      const { link } = holdAll();
+      const wrapper = await openPage();
+      late.resolve(makeStatistics({ rangeClicks: 9 }));
+      // given after the late answer, so once it lands the late one has too
+      link.resolve(makeLink({ id: 'link-1', slug: 'repo' }));
+      await vi.waitFor(() =>
+        expect(wrapper.find('h1').text()).toBe('skuz.link/repo')
+      );
+
+      expect(figures()[0]).toEqual(['Clicks · 30 days', '']);
+      expect(
+        document.body.querySelector('table')?.getAttribute('aria-busy')
+      ).toBe('true');
+      expect(cities()).not.toContainEqual(expect.stringContaining('Porto'));
+    });
+
+    it('shows no ErrorPage for a refresh that fails once the page has gone', async () => {
+      await mountPage();
+
+      const late = hold(getStatistics);
+      vi.advanceTimersByTime(30_000);
+      await vi.waitFor(() => expect(getStatistics).toHaveBeenCalledTimes(2));
+      mounted?.unmount();
+      mounted = undefined;
+
+      const { link } = holdAll();
+      const wrapper = await openPage();
+      late.reject(
+        createError({ statusCode: 404, statusMessage: 'Link not found' })
+      );
+      // given after the late answer, so once it lands the late one has too
+      link.resolve(makeLink({ id: 'link-1', slug: 'repo' }));
+      await vi.waitFor(() =>
+        expect(wrapper.find('h1').text()).toBe('skuz.link/repo')
+      );
+
+      expect(useError().value).toBeUndefined();
+    });
+
     it('puts a Click saved late in its place by time, and asks for the Clicks saved after it', async () => {
       await mountPage();
 
@@ -1541,6 +1896,34 @@ describe('Statistics page', () => {
       expect(toast.error).not.toHaveBeenCalled();
     }
   );
+
+  it('fails with a fatal 404 when the Link route answers not found after the page has opened', async () => {
+    const { link } = holdAll();
+    await openPage();
+
+    link.reject(
+      createError({ statusCode: 404, statusMessage: 'Link not found' })
+    );
+    await vi.waitFor(() => expect(useError().value).toBeDefined());
+
+    expect(useError().value).toMatchObject({ status: 404, fatal: true });
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('fails with a fatal 500 when the figures route fails after the page has opened', async () => {
+    // after the held answer too, because $fetch tries a failed GET twice
+    getStatistics.mockImplementation(() => {
+      throw createError({ statusCode: 500 });
+    });
+    const { statistics } = holdAll();
+    await openPage();
+
+    statistics.reject(createError({ statusCode: 500 }));
+    await vi.waitFor(() => expect(useError().value).toBeDefined());
+
+    expect(useError().value).toMatchObject({ status: 500, fatal: true });
+    expect(toast.error).not.toHaveBeenCalled();
+  });
 
   it('fails with a fatal error when the Clicks fail to load', async () => {
     // every time, because $fetch tries a failed GET twice

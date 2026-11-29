@@ -1,5 +1,8 @@
+import type { MaybeRefOrGetter } from 'vue';
+
 interface SeoMeta {
-  title?: string;
+  // a getter follows a title that changes once the page has opened
+  title?: MaybeRefOrGetter<string | undefined>;
   description?: string;
   image?: string | null;
 }
@@ -19,8 +22,11 @@ const seoMeta = ({ title, description, image }: SeoMeta = {}) => {
     ]
   });
 
-  if (title) title = `${title} - skuz.link`;
-  else title = 'skuz.link';
+  const fullTitle = computed(() => {
+    const value = toValue(title);
+
+    return value ? `${value} - skuz.link` : 'skuz.link';
+  });
 
   if (!description) {
     const { t: $t } = useI18n();
@@ -31,20 +37,20 @@ const seoMeta = ({ title, description, image }: SeoMeta = {}) => {
   if (!image) image = origin + '/images/website.png';
 
   useSeoMeta({
-    title: title,
+    title: fullTitle,
     description: description,
 
-    twitterTitle: title,
+    twitterTitle: fullTitle,
     twitterDescription: description,
     twitterImage: image,
-    twitterImageAlt: title,
+    twitterImageAlt: fullTitle,
 
     ogUrl: websiteURL,
-    ogTitle: title,
+    ogTitle: fullTitle,
     ogDescription: description,
     ogImage: image,
-    ogImageAlt: title,
-    ogSiteName: title
+    ogImageAlt: fullTitle,
+    ogSiteName: fullTitle
   });
 };
 

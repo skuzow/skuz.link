@@ -13,6 +13,8 @@ const props = defineProps<{
   max: number;
   // the country the Click list is filtered to, if any
   picked?: string;
+  // the counts are still on their way
+  loading?: boolean;
 }>();
 
 // picking the picked country again clears the filter
@@ -23,6 +25,9 @@ const hovered = defineModel<string | null>('hovered', { required: true });
 const { locale } = useI18n();
 
 const showAll = shallowRef(false);
+
+// Skeleton rows on a first load, each name its own length
+const SKELETON_NAME_WIDTHS = ['62%', '48%', '55%', '40%', '50%', '36%'];
 
 const rows = computed(() =>
   props.countryClicks.map(({ country, clicks }, index) => {
@@ -47,8 +52,26 @@ const rows = computed(() =>
   <div
     class="relative flex min-w-0 flex-col border-t lg:border-t-0 lg:border-l"
   >
+    <!-- not Buttons: there is nothing to pick yet -->
+    <ol
+      v-if="loading"
+      aria-busy="true"
+      :aria-label="$t('links.statistics.countries.list')"
+      class="py-1 lg:absolute lg:inset-0 lg:overflow-hidden"
+    >
+      <li
+        v-for="width in SKELETON_NAME_WIDTHS"
+        :key="width"
+        class="grid min-h-10 grid-cols-[auto_22px_minmax(0,1fr)_auto] items-center gap-2 px-4"
+      >
+        <span aria-hidden="true" class="led text-border-strong shadow-none!" />
+        <UiSkeleton class="h-[11px] w-[18px]" />
+        <UiSkeleton class="h-3.5" :style="{ width }" />
+        <UiSkeleton class="h-[13px] w-6" />
+      </li>
+    </ol>
     <p
-      v-if="!rows.length"
+      v-else-if="!rows.length"
       class="type-chip text-faint-foreground px-4 py-5 leading-4"
     >
       {{ $t('links.statistics.clicks.empty') }}
@@ -111,7 +134,7 @@ const rows = computed(() =>
       </li>
     </ol>
     <UiButton
-      v-if="rows.length > FOLDED_AFTER"
+      v-if="!loading && rows.length > FOLDED_AFTER"
       variant="link"
       class="mx-4 mb-4 self-start lg:hidden"
       @click="showAll = !showAll"
