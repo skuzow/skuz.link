@@ -527,6 +527,162 @@ describe('Statistics page', () => {
         document.body.querySelector('h2 + button')?.textContent?.trim()
       ).toBe('Spain');
     });
+
+    describe('a range or Show bots change', () => {
+      // the figures and the Clicks of the first load, 30 days without Bots
+      const thirtyDays = () => ({
+        statistics: makeStatistics({ rangeClicks: 30 }),
+        clicks: makeClicksPage([makeClick({ id: 1, city: 'Madrid' })])
+      });
+
+      // and those of the change
+      const sevenDays = () => ({
+        statistics: makeStatistics({ rangeClicks: 7 }),
+        clicks: makeClicksPage([makeClick({ id: 2, city: 'Lisbon' })])
+      });
+
+      // the answers of both routes to the change, held open
+      const holdChange = () => ({
+        statistics: hold(getStatistics),
+        clicks: hold(getClicks)
+      });
+
+      const cities = () =>
+        rows().map((row) => row.children[1]?.textContent?.trim());
+
+      // the Link answers after the others, so once it lands they have too
+      const landLink = async (link: PromiseWithResolvers<Link>) => {
+        link.resolve(repo());
+        await vi.waitFor(() =>
+          expect(document.body.querySelector('h1')?.textContent?.trim()).toBe(
+            'skuz.link/repo'
+          )
+        );
+        await flushPromises();
+      };
+
+      // until the figures and the Clicks of the change have landed, and the
+      // address has followed
+      const landChange = async (change: ReturnType<typeof holdChange>) => {
+        change.statistics.resolve(sevenDays().statistics);
+        change.clicks.resolve(sevenDays().clicks);
+        await vi.waitFor(() => expect(cities()).toHaveLength(1));
+        await vi.waitFor(() => expect(figures()[0]?.[1]).not.toBe(''));
+        await flushPromises();
+        await Promise.all(addressChanges);
+      };
+
+      it('asks for 7 days, and keeps them when the first answer lands after them', async () => {
+        const first = holdAll();
+        await openPage();
+        const change = holdChange();
+
+        rangeButton('7 days')?.click();
+        await flushPromises();
+
+        expect(rangesAsked(getStatistics)).toEqual(['30d', '7d']);
+        expect(rangesAsked(getClicks)).toEqual(['30d', '7d']);
+
+        await landChange(change);
+        first.statistics.resolve(thirtyDays().statistics);
+        first.clicks.resolve(thirtyDays().clicks);
+        await landLink(first.link);
+
+        expect(pressedRanges()).toEqual(['7 days']);
+        expect(figures()[0]).toEqual(['Clicks · 7 days', '7']);
+        expect(cities()).toEqual([expect.stringContaining('Lisbon')]);
+        expect(currentQuery()).toEqual({ range: '7d' });
+      });
+
+      it('shows 7 days once they land, when the first answer lands before them', async () => {
+        const first = holdAll();
+        await openPage();
+        const change = holdChange();
+
+        rangeButton('7 days')?.click();
+        await flushPromises();
+        first.statistics.resolve(thirtyDays().statistics);
+        first.clicks.resolve(thirtyDays().clicks);
+        await landLink(first.link);
+
+        expect(pressedRanges()).toEqual(['7 days']);
+        expect(figures()[0]).toEqual(['Clicks · 7 days', '']);
+        expect(clickList()?.getAttribute('aria-busy')).toBe('true');
+        expect(cities()).not.toContainEqual(expect.stringContaining('Madrid'));
+
+        await landChange(change);
+
+        expect(figures()[0]).toEqual(['Clicks · 7 days', '7']);
+        expect(cities()).toEqual([expect.stringContaining('Lisbon')]);
+        expect(currentQuery()).toEqual({ range: '7d' });
+      });
+
+      it('asks for Show bots, and keeps it when the first answer lands after it', async () => {
+        const first = holdAll();
+        await openPage();
+        const change = holdChange();
+
+        botsToggle()?.click();
+        await flushPromises();
+
+        expect(botsAsked(getStatistics)).toEqual(['false', 'true']);
+        expect(botsAsked(getClicks)).toEqual(['false', 'true']);
+
+        await landChange(change);
+        first.statistics.resolve(thirtyDays().statistics);
+        first.clicks.resolve(thirtyDays().clicks);
+        await landLink(first.link);
+
+        expect(botsToggle()?.getAttribute('aria-pressed')).toBe('true');
+        expect(figures()[0]).toEqual(['Clicks · 30 days', '7']);
+        expect(cities()).toEqual([expect.stringContaining('Lisbon')]);
+        expect(currentQuery()).toEqual({ bots: 'true' });
+      });
+
+      it('fills the Summary with the Link of the first load after a change', async () => {
+        const first = holdAll();
+        const wrapper = await openPage();
+        const change = holdChange();
+
+        rangeButton('7 days')?.click();
+        await flushPromises();
+        await landChange(change);
+        await landLink(first.link);
+
+        expect(wrapper.text()).toContain('https://example.com/repo');
+        expect(page()?.classList).toContain('link-hue');
+      });
+
+      it('shows the toast and goes back to the first load when a change fails', async () => {
+        const first = holdAll();
+        await openPage();
+        await landLink(first.link);
+        // every time, because $fetch tries a failed GET twice
+        getStatistics.mockImplementation((event) => {
+          if (getQuery(event).range === '7d') {
+            throw createError({ statusCode: 500 });
+          }
+
+          return thirtyDays().statistics;
+        });
+        getClicks.mockImplementation(() => thirtyDays().clicks);
+
+        rangeButton('7 days')?.click();
+        await vi.waitFor(() => expect(toast.error).toHaveBeenCalled());
+
+        expect(toast.error).toHaveBeenCalledWith(
+          'Something went wrong with your links'
+        );
+        expect(pressedRanges()).toEqual(['30 days']);
+
+        await untilLanded();
+
+        expect(figures()[0]).toEqual(['Clicks · 30 days', '30']);
+        expect(cities()).toEqual([expect.stringContaining('Madrid')]);
+        expect(currentQuery()).toEqual({});
+        expect(useError().value).toBeUndefined();
+      });
+    });
   });
 
   it('lists each Click with its time and place, newest first', async () => {
@@ -1468,6 +1624,41 @@ describe('Statistics page', () => {
 
       expect(getStatistics).toHaveBeenCalledTimes(2);
       expect(aftersAsked()).toEqual([undefined, '12']);
+    });
+
+    it('asks for the first refresh 30 seconds after a range change during the first load lands', async () => {
+      const first = holdAll();
+      await openPage();
+      first.link.resolve(makeLink({ id: 'link-1', slug: 'repo' }));
+      const change = {
+        statistics: hold(getStatistics),
+        clicks: hold(getClicks)
+      };
+
+      rangeButton('7 days')?.click();
+      await flushPromises();
+      first.statistics.resolve(makeStatistics());
+      first.clicks.resolve(makeClicksPage([makeClick({ id: 12 })]));
+      await flushPromises();
+      vi.advanceTimersByTime(60_000);
+      await flushPromises();
+
+      expect(getStatistics).toHaveBeenCalledTimes(2);
+      expect(getClicks).toHaveBeenCalledTimes(2);
+
+      change.statistics.resolve(makeStatistics());
+      change.clicks.resolve(makeClicksPage([makeClick({ id: 14 })]));
+      await untilLanded();
+      vi.advanceTimersByTime(29_999);
+      await flushPromises();
+
+      expect(getClicks).toHaveBeenCalledTimes(2);
+
+      vi.advanceTimersByTime(1);
+      await vi.waitFor(() => expect(getClicks).toHaveBeenCalledTimes(3));
+
+      expect(rangesAsked(getStatistics)).toEqual(['30d', '7d', '7d']);
+      expect(aftersAsked()).toEqual([undefined, undefined, '14']);
     });
 
     it('reads Paused while the tab is hidden during the first load, and asks nothing when it shows before the load lands', async () => {

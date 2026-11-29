@@ -178,12 +178,32 @@ export const useLinkStatistics = async (id: string) => {
     return router.replace({ query });
   };
 
+  // the first load is the first request, so a change makes the parts of it
+  // still in flight stale, and they never land
+  const dropFirstLoad = () => {
+    for (const data of [statisticsData, clicksData]) {
+      if (data.status.value === 'pending') data.clear();
+    }
+  };
+
+  // a failed change goes back to the first load, so the parts of it that
+  // were dropped are asked for again, with the first load's filter
+  const resumeFirstLoad = () => {
+    for (const data of [statisticsData, clicksData]) {
+      if (data.status.value === 'idle') void data.refresh();
+    }
+  };
+
   // the figures follow the range and bots, so a new country alone fetches
-  // only the first page; anything else fetches the figures with it
+  // only the first page; anything else, or figures still to come, fetches
+  // the figures with it
   const applyFilter = async (next: ClickListFilter) => {
     const request = ++latest;
+    dropFirstLoad();
     const withStatistics =
-      next.range !== shownFilter.range || next.bots !== shownFilter.bots;
+      !statisticsData.data.value ||
+      next.range !== shownFilter.range ||
+      next.bots !== shownFilter.bots;
 
     wantedFilter = next;
     range.value = next.range;
@@ -215,6 +235,7 @@ export const useLinkStatistics = async (id: string) => {
       wantedFilter = shownFilter;
       range.value = shownFilter.range;
       bots.value = shownFilter.bots;
+      resumeFirstLoad();
       showFailure(error);
       return;
     } finally {
