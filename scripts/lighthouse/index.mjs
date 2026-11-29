@@ -5,6 +5,7 @@ import { mkdir, rm } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { fetchRaw } from './fetch-raw.mjs';
 import { lhciRunner } from './lhci.mjs';
+import { releaseLock, takeLock } from './lock.mjs';
 import { startLocalSite } from './local-site.mjs';
 import { REPORTS_DIR } from './paths.mjs';
 import { CommandError, killRunningGroups } from './processes.mjs';
@@ -211,6 +212,7 @@ const main = async (signal) => {
     return 0;
   }
   const log = (line) => console.log(line);
+  takeLock();
 
   site = options.site
     ? { origin: options.site, stop: async () => {}, kill: () => {} }
@@ -250,6 +252,7 @@ process.on('SIGTERM', stopOn(143));
 process.on('exit', () => {
   killRunningGroups();
   site?.kill();
+  releaseLock();
 });
 
 try {
