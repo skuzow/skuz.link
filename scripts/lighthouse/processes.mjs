@@ -1,9 +1,26 @@
-// The processes `pnpm lighthouse` starts. It stops only those: each server
-// runs in a process group of its own, so stopping it also ends what it
-// spawned, such as wrangler's workerd, and nothing else on the machine.
+// The processes `pnpm lighthouse` starts. It stops only those: each server,
+// and each command run with `group`, runs in a process group of its own, so
+// stopping it also ends what it spawned, such as wrangler's workerd or
+// Lighthouse CI's Lighthouse, and nothing else on the machine.
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { closeSync, openSync } from 'node:fs';
+
+// the process groups of the commands still running, for process exit
+const runningGroups = new Set();
+
+const signalGroup = (pid, name) => {
+  try {
+    process.kill(-pid, name);
+  } catch {
+    // the group has already gone
+  }
+};
+
+// for process exit, where nothing can be awaited
+export const killRunningGroups = () => {
+  for (const pid of runningGroups) signalGroup(pid, 'SIGKILL');
+};
 
 export class CommandError extends Error {
   constructor(message, output) {
@@ -12,11 +29,13 @@ export class CommandError extends Error {
   }
 }
 
-// Runs a command to its end and resolves with what it printed
+// Runs a command to its end and resolves with what it printed. `onOutput`
+// sees the output as it comes. With `group`, the command runs in a process
+// group of its own, and stopping it also stops what it started
 export function run(
   command,
   args,
-  { cwd, env, signal, timeout, killSignal = 'SIGTERM' } = {}
+  { cwd, env, signal, timeout, killSignal = 'SIGTERM', group, onOutput } = {}
 ) {
   signal?.throwIfAborted();
 
@@ -24,12 +43,17 @@ export function run(
     const child = spawn(command, args, {
       cwd,
       env,
+      detached: Boolean(group),
       stdio: ['ignore', 'pipe', 'pipe']
     });
+    if (group && child.pid) runningGroups.add(child.pid);
+    const kill = (name) =>
+      group ? signalGroup(child.pid, name) : child.kill(name);
 
     let output = '';
     const collect = (chunk) => {
       output += chunk;
+      onOutput?.(String(chunk));
     };
     child.stdout.on('data', collect);
     child.stderr.on('data', collect);
@@ -38,9 +62,9 @@ export function run(
     let forceTimer;
     const stop = (reason) => {
       failure ??= reason;
-      child.kill(killSignal);
+      kill(killSignal);
       // a child that ignores the polite signal doesn't hold everything up
-      forceTimer ??= setTimeout(() => child.kill('SIGKILL'), 10_000);
+      forceTimer ??= setTimeout(() => kill('SIGKILL'), 10_000);
     };
     const onAbort = () => stop(signal.reason);
     signal?.addEventListener('abort', onAbort, { once: true });
@@ -61,6 +85,7 @@ export function run(
       failure ??= error;
     });
     child.once('close', (code) => {
+      runningGroups.delete(child.pid);
       clearTimeout(timer);
       clearTimeout(forceTimer);
       signal?.removeEventListener('abort', onAbort);
@@ -96,29 +121,24 @@ export function startServer(command, args, { cwd, env, logFile }) {
   const running = () =>
     !spawnError && child.exitCode === null && child.signalCode === null;
 
-  const signalGroup = (name) => {
-    try {
-      process.kill(-child.pid, name);
-    } catch {
-      // the group has already gone
-    }
-  };
-
   return {
     running,
     async stop() {
       if (running()) {
-        signalGroup('SIGTERM');
-        const timer = setTimeout(() => signalGroup('SIGKILL'), 10_000);
+        signalGroup(child.pid, 'SIGTERM');
+        const timer = setTimeout(
+          () => signalGroup(child.pid, 'SIGKILL'),
+          10_000
+        );
         await exited;
         clearTimeout(timer);
       }
       // anything of the group that outlived its leader
-      signalGroup('SIGKILL');
+      signalGroup(child.pid, 'SIGKILL');
     },
     // for process exit, where nothing can be awaited
     kill() {
-      if (child.pid) signalGroup('SIGKILL');
+      if (child.pid) signalGroup(child.pid, 'SIGKILL');
     }
   };
 }

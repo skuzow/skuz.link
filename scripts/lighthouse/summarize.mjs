@@ -1,19 +1,12 @@
-// One Lighthouse run, through its CLI, so that every run gets a fresh
-// headless Chrome. It boils the report down to what `pnpm lighthouse` judges
-// and prints. The full report stays on disk for a closer look.
-import { readFile, rm } from 'node:fs/promises';
-import { bin } from './paths.mjs';
-import { run } from './processes.mjs';
-
+// Boils a Lighthouse report down to what `pnpm lighthouse` prints: the
+// scores, LCP, TBT and CLS, and the failing audits with the elements they
+// point at. The full report stays on disk for a closer look.
 export const CATEGORIES = [
   'performance',
   'accessibility',
   'best-practices',
   'seo'
 ];
-
-// Chrome's preferred colour scheme, which the app follows on a first visit
-const COLOR_SCHEMES = { dark: 0, light: 1 };
 
 // the modes Lighthouse marks as failed when the score is below 1
 const SCORED_MODES = new Set(['binary', 'numeric', 'metricSavings']);
@@ -84,12 +77,13 @@ const failingAudits = (report, categories) =>
     })
   );
 
-const summarize = (report, url, categories) => {
+// `categories` are the ones the run measured
+export const summarize = (report, categories) => {
   if (report.runtimeError)
     return {
       error: `${report.runtimeError.code}: ${report.runtimeError.message}`
     };
-  if (report.finalDisplayedUrl !== url)
+  if (report.finalDisplayedUrl !== report.requestedUrl)
     return {
       error: `it redirected to ${report.finalDisplayedUrl}, so Lighthouse measured another page`
     };
@@ -117,56 +111,3 @@ const summarize = (report, url, categories) => {
     audits: failingAudits(report, categories)
   };
 };
-
-const lastLine = (text = '') => text.trim().split('\n').at(-1) || undefined;
-
-// The light theme gets all four categories, and the dark one Accessibility
-// `selfSigned` accepts the local site's throwaway certificate
-export async function runLighthouse({
-  url,
-  formFactor,
-  theme,
-  selfSigned,
-  outputPath,
-  signal
-}) {
-  const categories = theme === 'dark' ? ['accessibility'] : CATEGORIES;
-  const chromeFlags = [
-    '--headless=new',
-    // English, so `/` doesn't send a Spanish-speaking machine on to `/es`
-    '--lang=en-US',
-    '--accept-lang=en-US',
-    `--blink-settings=preferredColorScheme=${COLOR_SCHEMES[theme]}`,
-    ...(selfSigned ? ['--ignore-certificate-errors'] : [])
-  ];
-  const args = [
-    url,
-    '--quiet',
-    '--output=json',
-    `--output-path=${outputPath}`,
-    `--only-categories=${categories.join(',')}`,
-    '--disable-full-page-screenshot',
-    `--chrome-flags=${chromeFlags.join(' ')}`,
-    ...(formFactor === 'desktop' ? ['--preset=desktop'] : [])
-  ];
-
-  await rm(outputPath, { force: true });
-  let failure;
-  try {
-    // on SIGINT, Lighthouse closes the Chrome it opened
-    await run(bin('lighthouse'), args, {
-      signal,
-      timeout: 3 * 60_000,
-      killSignal: 'SIGINT'
-    });
-  } catch (error) {
-    if (signal?.aborted) throw error;
-    failure = lastLine(error.output) ?? error.message;
-  }
-
-  const report = await readFile(outputPath, 'utf8')
-    .then(JSON.parse)
-    .catch(() => undefined);
-  if (!report) return { error: failure ?? 'Lighthouse wrote no report' };
-  return summarize(report, url, categories);
-}

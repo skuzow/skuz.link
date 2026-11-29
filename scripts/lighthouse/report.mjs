@@ -1,8 +1,8 @@
-// Judges the runs against the rules and prints the result. Performance
-// passes on the median run. Accessibility, in both themes, Best Practices
-// and SEO must be 100 on every run. A run that fails to measure fails its
-// address and form factor.
-import { CATEGORIES } from './run-lighthouse.mjs';
+// Turns the runs and what LHCI failed into the result, and prints it.
+// LHCI judges the rules: Performance on the median run, and Accessibility,
+// in both themes, Best Practices and SEO on every run. A run that fails to
+// measure fails its address and form factor.
+import { CATEGORIES } from './summarize.mjs';
 
 const CATEGORY_NAMES = {
   performance: 'Performance',
@@ -31,35 +31,61 @@ const medianRun = (runs) =>
 // the lowest score, or none if a run is missing
 const lowestOfEveryRun = (category, runs) => {
   const measured = runs.filter((run) => !run.error);
-  const score =
-    measured.length && measured.length === runs.length
-      ? Math.min(...measured.map((run) => run.scores[category]))
-      : null;
-  return { score, pass: score === 100 };
+  return measured.length && measured.length === runs.length
+    ? Math.min(...measured.map((run) => run.scores[category]))
+    : null;
 };
 
-const judgePair = (runs, performanceGated) => {
+const judgePair = (runs, failures) => {
+  const { address, formFactor } = runs[0];
+  // a warning, such as report-only Performance's, doesn't fail
+  const failed = (category, theme) =>
+    failures.some(
+      (failure) =>
+        failure.address === address &&
+        failure.formFactor === formFactor &&
+        failure.theme === theme &&
+        failure.category === category &&
+        failure.level === 'error'
+    );
+  const cell = (category, theme, score) => ({
+    score,
+    pass: score !== null && !failed(category, theme)
+  });
+
   const light = runs.filter((run) => run.theme === 'light');
   const dark = runs.filter((run) => run.theme === 'dark');
   const measuredLight = light.filter((run) => !run.error);
   const median = measuredLight.length ? medianRun(measuredLight) : undefined;
-  const performanceScore = median?.scores.performance ?? null;
 
   const cells = {
-    performance: {
-      score: performanceScore,
-      pass: !performanceGated || performanceScore === 100
-    },
-    accessibility: lowestOfEveryRun('accessibility', light),
-    accessibilityDark: lowestOfEveryRun('accessibility', dark),
-    bestPractices: lowestOfEveryRun('best-practices', light),
-    seo: lowestOfEveryRun('seo', light)
+    performance: cell(
+      'performance',
+      'light',
+      median?.scores.performance ?? null
+    ),
+    accessibility: cell(
+      'accessibility',
+      'light',
+      lowestOfEveryRun('accessibility', light)
+    ),
+    accessibilityDark: cell(
+      'accessibility',
+      'dark',
+      lowestOfEveryRun('accessibility', dark)
+    ),
+    bestPractices: cell(
+      'best-practices',
+      'light',
+      lowestOfEveryRun('best-practices', light)
+    ),
+    seo: cell('seo', 'light', lowestOfEveryRun('seo', light))
   };
   const errors = runs.filter((run) => run.error);
 
   return {
-    address: runs[0].address,
-    formFactor: runs[0].formFactor,
+    address,
+    formFactor,
     ...cells,
     metrics: median?.metrics,
     median,
@@ -106,10 +132,11 @@ const collectAudits = (rows, performanceGated) => {
   );
 };
 
-export function judge(results, { performanceGated }) {
+// `failures` are the assertions LHCI failed
+export function judge(results, failures, { performanceGated }) {
   const rows = [
     ...groupBy(results, (run) => `${run.address} ${run.formFactor}`).values()
-  ].map((runs) => ({ ...judgePair(runs, performanceGated), runs }));
+  ].map((runs) => ({ ...judgePair(runs, failures), runs }));
 
   return {
     rows,
@@ -211,9 +238,7 @@ export function printReport(
   if (errors.length) {
     log('\nRuns that failed to measure\n');
     for (const run of errors)
-      log(
-        `- ${run.address} ${run.formFactor} ${run.theme} run ${run.run}: ${run.error}`
-      );
+      log(`- ${run.address} ${run.formFactor} ${run.theme}: ${run.error}`);
   }
 
   if (audits.length) {
