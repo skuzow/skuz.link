@@ -1,0 +1,147 @@
+// Spreads the runs over up to 4 headless Chromes, one per CPU. Lighthouse
+// can't run twice at once in one Chrome, so each Chrome runs its jobs one at
+// a time, through a Lighthouse process of its own. The theme is a Chrome
+// flag, so a Chrome that runs out of jobs in its theme is relaunched in the
+// other one.
+import { fork } from 'node:child_process';
+import { availableParallelism } from 'node:os';
+import { join } from 'node:path';
+import { launch } from 'chrome-launcher';
+import { ROOT } from './paths.mjs';
+
+const MAX_CHROMES = 4;
+
+const WORKER = join(ROOT, 'scripts/lighthouse/worker.mjs');
+
+const RUN_TIMEOUT = 3 * 60_000;
+
+// Chrome's preferred colour scheme, which the app follows on a first visit
+const COLOR_SCHEMES = { dark: 0, light: 1 };
+
+// every Chrome open right now, closed on the way out
+const chromes = new Set();
+
+const chromeFlags = (theme) => [
+  '--headless=new',
+  // English, so `/` doesn't send a Spanish-speaking machine on to `/es`
+  '--lang=en-US',
+  `--blink-settings=preferredColorScheme=${COLOR_SCHEMES[theme]}`,
+  // CI runners don't let Chrome build its sandbox
+  ...(process.env.CI ? ['--no-sandbox'] : [])
+];
+
+const openChrome = async (theme) => {
+  const chrome = await launch({
+    chromeFlags: chromeFlags(theme),
+    // the caller closes it, after stopping what else it started
+    handleSIGINT: false,
+    logLevel: 'silent'
+  });
+  chromes.add(chrome);
+  return chrome;
+};
+
+const closeChrome = async (chrome) => {
+  if (!chromes.delete(chrome)) return;
+  await chrome.kill();
+};
+
+// for process exit, where nothing can be awaited. Chrome runs in a process
+// group of its own, so this ends its helpers too
+export function killChromes() {
+  for (const chrome of chromes) {
+    try {
+      process.kill(-chrome.pid, 'SIGKILL');
+    } catch {
+      // already gone
+    }
+  }
+  chromes.clear();
+}
+
+const startRunner = () => {
+  const child = fork(WORKER, [], {
+    stdio: ['ignore', 'inherit', 'inherit', 'ipc']
+  });
+  const pending = new Map();
+  let nextId = 0;
+  let exited = false;
+
+  child.on('message', ({ id, ...answer }) => {
+    pending.get(id)?.(answer);
+    pending.delete(id);
+  });
+  child.once('exit', () => {
+    exited = true;
+    for (const resolve of pending.values())
+      resolve({ error: 'the Lighthouse process stopped' });
+    pending.clear();
+  });
+
+  return {
+    measure: (job) =>
+      new Promise((resolve) => {
+        if (exited) return resolve({ error: 'the Lighthouse process stopped' });
+        const id = nextId++;
+        const timer = setTimeout(() => {
+          pending.delete(id);
+          resolve({ error: `no result within ${RUN_TIMEOUT / 1000} s` });
+        }, RUN_TIMEOUT);
+        pending.set(id, (answer) => {
+          clearTimeout(timer);
+          resolve(answer);
+        });
+        child.send({ id, ...job });
+      }),
+    stop: () => {
+      if (!exited) child.kill('SIGTERM');
+    }
+  };
+};
+
+// `jobs` are { theme, ... }; `measure(job, port, runner)` runs one
+export async function runPool(jobs, { measure, signal }) {
+  const queues = {
+    light: jobs.filter((job) => job.theme === 'light'),
+    dark: jobs.filter((job) => job.theme === 'dark')
+  };
+  const count = Math.min(MAX_CHROMES, availableParallelism(), jobs.length);
+  // half the Chromes start on each theme; the lighter dark runs end first
+  // and those Chromes move on to what's left of the light ones
+  const themes = Array.from({ length: count }, (_, index) =>
+    index % 2 === 0 || !queues.dark.length ? 'light' : 'dark'
+  );
+
+  const slot = async (startTheme) => {
+    const runner = startRunner();
+    // a run in progress ends at once, and the loop below stops
+    signal.addEventListener('abort', runner.stop, { once: true });
+    let theme = startTheme;
+    let chrome;
+    try {
+      for (;;) {
+        signal.throwIfAborted();
+        if (!queues[theme].length) theme = theme === 'light' ? 'dark' : 'light';
+        const job = queues[theme].shift();
+        if (!job) return;
+        if (chrome?.theme !== theme) {
+          if (chrome) await closeChrome(chrome.instance);
+          chrome = { theme, instance: await openChrome(theme) };
+        }
+        await measure(job, (run) =>
+          runner.measure({ ...run, port: chrome.instance.port })
+        );
+      }
+    } finally {
+      signal.removeEventListener('abort', runner.stop);
+      runner.stop();
+      if (chrome) await closeChrome(chrome.instance);
+    }
+  };
+
+  // every slot closes its Chrome before this returns, even when one fails
+  const ends = await Promise.allSettled(themes.map(slot));
+  const failure = ends.find((end) => end.status === 'rejected');
+  if (failure) throw failure.reason;
+  return count;
+}
