@@ -93,7 +93,9 @@ describe('Statistics panel ranges', () => {
     await mountStatistics();
 
     expect(statisticsRow().textContent).toContain('skuz.link/github');
-    expect(rangeButton('30 days').getAttribute('aria-pressed')).toBe('true');
+    expect(rangeButton('30d, 30 days').getAttribute('aria-pressed')).toBe(
+      'true'
+    );
     expect(figures()).toEqual({
       'Clicks · 30 days': '412',
       'Lifetime Clicks': '1,204',
@@ -103,18 +105,20 @@ describe('Statistics panel ranges', () => {
   });
 
   it.each([
-    ['24h', '14', '7', 'linkedin.com'],
-    ['7 days', '96', '19', 'github.com'],
-    ['12 months', '1,018', '20', 'github.com']
+    ['24h', '24h', '14', '7', 'linkedin.com'],
+    ['7d, 7 days', '7 days', '96', '19', 'github.com'],
+    ['12m, 12 months', '12 months', '1,018', '20', 'github.com']
   ])(
-    'switches to %s: %s Clicks from %s countries, %s on top',
-    async (range, clicks, countries, topReferrer) => {
+    'switches to %s: %s, %s Clicks from %s countries, %s on top',
+    async (name, range, clicks, countries, topReferrer) => {
       await mountStatistics();
 
-      await click(rangeButton(range));
+      await click(rangeButton(name));
 
-      expect(rangeButton(range).getAttribute('aria-pressed')).toBe('true');
-      expect(rangeButton('30 days').getAttribute('aria-pressed')).toBe('false');
+      expect(rangeButton(name).getAttribute('aria-pressed')).toBe('true');
+      expect(rangeButton('30d, 30 days').getAttribute('aria-pressed')).toBe(
+        'false'
+      );
       expect(figures()).toEqual({
         [`Clicks · ${range}`]: clicks,
         'Lifetime Clicks': '1,204',
@@ -134,7 +138,7 @@ describe('Statistics panel ranges', () => {
       'Referente principal': 'github.com'
     });
 
-    await click(rangeButton('12 meses'));
+    await click(rangeButton('12 m, 12 meses'));
 
     // Spanish groups thousands only from five digits
     expect(figures()).toEqual({
@@ -195,7 +199,7 @@ describe('Statistics panel Clicks', () => {
     await scrollToStatistics();
     await advance(3000);
 
-    await click(rangeButton('12 months'));
+    await click(rangeButton('12m, 12 months'));
 
     expect(figures()['Clicks · 12 months']).toBe('1,019');
     expect(lifetimeClicks()).toBe('1,205');

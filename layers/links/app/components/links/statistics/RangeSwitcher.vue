@@ -8,6 +8,17 @@ const { compact = false } = defineProps<{
 }>();
 
 const range = defineModel<ClickRange>({ required: true });
+
+const { t } = useI18n();
+
+// a voice control user says what the chip shows, so its name starts with
+// the short label a phone shows, then holds the full range shown from sm
+const name = (option: ClickRange) => {
+  const short = t(`links.statistics.range.short.${option}`);
+  const full = t(`links.statistics.range.${option}`);
+
+  return short === full ? full : `${short}, ${full}`;
+};
 </script>
 
 <template>
@@ -34,7 +45,7 @@ const range = defineModel<ClickRange>({ required: true });
       >
         <button
           type="button"
-          :aria-label="$t(`links.statistics.range.${option}`)"
+          :aria-label="name(option)"
           :aria-pressed="option === range"
           :class="[
             'type-chip focus-visible:outline-ring flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 px-3 whitespace-nowrap transition-colors duration-120 focus-visible:relative focus-visible:z-1 focus-visible:outline-2 focus-visible:outline-offset-2',

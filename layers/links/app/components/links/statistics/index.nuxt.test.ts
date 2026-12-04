@@ -529,7 +529,7 @@ describe('Statistics page', () => {
 
       await openPage('/links/link-1?range=7d&bots=true&country=ES');
 
-      expect(pressedRanges()).toEqual(['7 days']);
+      expect(pressedRanges()).toEqual(['7d, 7 days']);
       expect(figures()[0]?.[0]).toBe('Clicks · 7 days');
       expect(botsToggle()?.getAttribute('aria-pressed')).toBe('true');
       expect(
@@ -579,7 +579,7 @@ describe('Statistics page', () => {
         await openPage();
         const change = holdFiguresAndClicks();
 
-        rangeButton('7 days')?.click();
+        rangeButton('7d, 7 days')?.click();
         await flushPromises();
 
         expect(rangesAsked(getStatistics)).toEqual(['30d', '7d']);
@@ -590,7 +590,7 @@ describe('Statistics page', () => {
         first.clicks.resolve(thirtyDays().clicks);
         await landLink(first.link);
 
-        expect(pressedRanges()).toEqual(['7 days']);
+        expect(pressedRanges()).toEqual(['7d, 7 days']);
         expect(figures()[0]).toEqual(['Clicks · 7 days', '7']);
         expect(cities()).toEqual([expect.stringContaining('Lisbon')]);
         expect(currentQuery()).toEqual({ range: '7d' });
@@ -601,13 +601,13 @@ describe('Statistics page', () => {
         await openPage();
         const change = holdFiguresAndClicks();
 
-        rangeButton('7 days')?.click();
+        rangeButton('7d, 7 days')?.click();
         await flushPromises();
         first.statistics.resolve(thirtyDays().statistics);
         first.clicks.resolve(thirtyDays().clicks);
         await landLink(first.link);
 
-        expect(pressedRanges()).toEqual(['7 days']);
+        expect(pressedRanges()).toEqual(['7d, 7 days']);
         expect(figures()[0]).toEqual(['Clicks · 7 days', '']);
         expect(clickList()?.getAttribute('aria-busy')).toBe('true');
         expect(cities()).not.toContainEqual(expect.stringContaining('Madrid'));
@@ -661,7 +661,7 @@ describe('Statistics page', () => {
         const wrapper = await openPage();
         const change = holdFiguresAndClicks();
 
-        rangeButton('7 days')?.click();
+        rangeButton('7d, 7 days')?.click();
         await flushPromises();
         await landChange(change);
         await landLink(first.link);
@@ -684,13 +684,13 @@ describe('Statistics page', () => {
         });
         getClicks.mockImplementation(() => thirtyDays().clicks);
 
-        rangeButton('7 days')?.click();
+        rangeButton('7d, 7 days')?.click();
         await vi.waitFor(() => expect(toast.error).toHaveBeenCalled());
 
         expect(toast.error).toHaveBeenCalledWith(
           'Something went wrong with your links'
         );
-        expect(pressedRanges()).toEqual(['30 days']);
+        expect(pressedRanges()).toEqual(['30d, 30 days']);
 
         await untilLanded();
 
@@ -705,7 +705,7 @@ describe('Statistics page', () => {
         await openPage();
         await landLink(first.link);
         const change = holdFiguresAndClicks();
-        rangeButton('7 days')?.click();
+        rangeButton('7d, 7 days')?.click();
         await flushPromises();
         await landChange(change);
 
@@ -719,7 +719,7 @@ describe('Statistics page', () => {
         expect(toast.error).toHaveBeenCalledWith(
           'Something went wrong with your links'
         );
-        expect(pressedRanges()).toEqual(['7 days']);
+        expect(pressedRanges()).toEqual(['7d, 7 days']);
         expect(figures()[0]).toEqual(['Clicks · 7 days', '7']);
         expect(cities()).toEqual([expect.stringContaining('Lisbon')]);
         expect(rangesAsked(getClicks)).toEqual(['30d', '7d', '24h']);
@@ -891,7 +891,7 @@ describe('Statistics page', () => {
     getStatistics.mockReturnValue(
       makeStatistics({ rangeClicks: 1, clickCount: 5, countries: 1 })
     );
-    await chooseRange('12 months');
+    await chooseRange('12m, 12 months');
 
     expect(rows()).toHaveLength(1);
     expect(figures()[0]).toEqual(['Clicks · 12 months', '1']);
@@ -1070,10 +1070,41 @@ describe('Statistics page', () => {
   });
 
   describe('range', () => {
+    // a voice control user says what a chip shows: its short label on a
+    // phone, its full range from sm. The name starts with the first and
+    // holds the second, and is the label alone when the two are the same
+    it.each([
+      [
+        '/links/link-1',
+        ['24h', '7d, 7 days', '30d, 30 days', '12m, 12 months']
+      ],
+      [
+        '/es/links/link-1',
+        ['24 h', '7 d, 7 días', '30 d, 30 días', '12 m, 12 meses']
+      ]
+    ])('names each range by what it shows at %s', async (route, names) => {
+      await mountPage(route);
+
+      const buttons = [
+        ...document.body.querySelectorAll('[role="group"] button')
+      ];
+      expect(
+        buttons.map((button) => button.getAttribute('aria-label'))
+      ).toEqual(names);
+      for (const button of buttons) {
+        const [full, short] = [
+          ...button.querySelectorAll('span:not([aria-hidden])')
+        ].map((label) => label.textContent?.trim() ?? '');
+        const name = button.getAttribute('aria-label') ?? '';
+        expect(name.startsWith(short ?? '')).toBe(true);
+        expect(name).toContain(full);
+      }
+    });
+
     it('presses 30 days and asks for it by default', async () => {
       await mountPage();
 
-      expect(pressedRanges()).toEqual(['30 days']);
+      expect(pressedRanges()).toEqual(['30d, 30 days']);
       expect(rangesAsked(getStatistics)).toEqual(['30d']);
       expect(rangesAsked(getClicks)).toEqual(['30d']);
     });
@@ -1081,7 +1112,7 @@ describe('Statistics page', () => {
     it('reads the range from the address on load', async () => {
       await mountPage('/links/link-1?range=7d');
 
-      expect(pressedRanges()).toEqual(['7 days']);
+      expect(pressedRanges()).toEqual(['7d, 7 days']);
       expect(figures()[0]?.[0]).toBe('Clicks · 7 days');
       expect(rangesAsked(getStatistics)).toEqual(['7d']);
       expect(rangesAsked(getClicks)).toEqual(['7d']);
@@ -1090,7 +1121,7 @@ describe('Statistics page', () => {
     it('falls back to 30 days for a range it does not know', async () => {
       await mountPage('/links/link-1?range=1y');
 
-      expect(pressedRanges()).toEqual(['30 days']);
+      expect(pressedRanges()).toEqual(['30d, 30 days']);
       expect(rangesAsked(getStatistics)).toEqual(['30d']);
       expect(rangesAsked(getClicks)).toEqual(['30d']);
     });
@@ -1114,7 +1145,7 @@ describe('Statistics page', () => {
       expect(rangesAsked(getClicks)).toEqual(['30d', '24h']);
 
       // the default is left out of the address
-      await chooseRange('30 days');
+      await chooseRange('30d, 30 days');
 
       expect(currentQuery()).toEqual({});
       expect(window.history.length).toBe(historyLength);
@@ -1134,14 +1165,14 @@ describe('Statistics page', () => {
       getStatistics.mockImplementation(() => {
         throw createError({ statusCode: 500 });
       });
-      await chooseRange('7 days');
+      await chooseRange('7d, 7 days');
 
       expect(toast.error).toHaveBeenCalledWith(
         'Something went wrong with your links'
       );
       expect(rows()[0]?.textContent).toContain('Madrid');
       expect(figures()[0]).toEqual(['Clicks · 30 days', '1']);
-      expect(pressedRanges()).toEqual(['30 days']);
+      expect(pressedRanges()).toEqual(['30d, 30 days']);
       expect(currentQuery()).toEqual({});
     });
   });
@@ -1196,7 +1227,7 @@ describe('Statistics page', () => {
       getClicks.mockReturnValue(makeClicksPage([makeClick()], 'page-2'));
       await mountPage('/links/link-1?bots=true');
 
-      await chooseRange('7 days');
+      await chooseRange('7d, 7 days');
       await loadMore();
 
       expect(currentQuery()).toEqual({ range: '7d', bots: 'true' });
@@ -1403,7 +1434,7 @@ describe('Statistics page', () => {
         .mockReturnValue(makeClicksPage([makeClick()], 'page-2'));
       await mountPage('/links/link-1?country=ES');
 
-      await chooseRange('7 days');
+      await chooseRange('7d, 7 days');
       await loadMore();
 
       expect(currentQuery()).toEqual({ range: '7d', country: 'ES' });
@@ -1420,7 +1451,7 @@ describe('Statistics page', () => {
           countryClicks: [{ country: 'ES', clicks: 7 }]
         })
       );
-      rangeButton('7 days')?.click();
+      rangeButton('7d, 7 days')?.click();
       await nextTick();
       await pickRow('ES');
 
@@ -1533,7 +1564,7 @@ describe('Statistics page', () => {
     it('starts again from the first page after a new range', async () => {
       await mountPage();
       await loadMore();
-      await chooseRange('7 days');
+      await chooseRange('7d, 7 days');
 
       expect(rows()).toHaveLength(2);
       expect(cursorsAsked()).toEqual([undefined, 'page-2', undefined]);
@@ -1673,7 +1704,7 @@ describe('Statistics page', () => {
       first.link.resolve(makeLink({ id: 'link-1', slug: 'repo' }));
       const change = holdFiguresAndClicks();
 
-      rangeButton('7 days')?.click();
+      rangeButton('7d, 7 days')?.click();
       await flushPromises();
       first.statistics.resolve(makeStatistics());
       first.clicks.resolve(makeClicksPage([makeClick({ id: 12 })]));
@@ -2080,7 +2111,7 @@ describe('Statistics page', () => {
       ['Países', '2'],
       ['Referente principal', '—']
     ]);
-    expect(pressedRanges()).toEqual(['7 días']);
+    expect(pressedRanges()).toEqual(['7 d, 7 días']);
     expect(wrapper.text()).toContain('3 de 1204');
     expect(headers()).toEqual(['Hora', 'Dónde', 'Desde', 'Cliente']);
     expect(rows()[1]?.textContent).toContain('Desconocido');
@@ -2105,7 +2136,7 @@ describe('Statistics page', () => {
   });
 
   it.each([
-    ['a new range', () => chooseRange('7 days')],
+    ['a new range', () => chooseRange('7d, 7 days')],
     ['Show bots', () => toggleBots()],
     ['Load more', () => loadMore()]
   ])(
