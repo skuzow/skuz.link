@@ -50,12 +50,17 @@ export default defineNuxtConfig({
   },
 
   site: {
-    indexable: false // TODO: remove when ready to launch,
-    // url: 'https://skuz.link',
-    // name: 'skuz.link'
+    url: 'https://skuz.link',
+    name: 'skuz.link'
   },
   robots: {
     disallow: ['/links']
+  },
+  // one sitemap at /sitemap.xml, with every page's en, es and x-default
+  // alternates. Per-locale sitemaps would put an index there, which the
+  // module answers with an HTML refresh that search engines don't follow
+  sitemap: {
+    sitemaps: false
   },
 
   runtimeConfig: generateRuntimeConfig(),
