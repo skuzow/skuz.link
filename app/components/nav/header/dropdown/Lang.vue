@@ -6,10 +6,13 @@ const switchLocalePath = useSwitchLocalePath();
 
 <template>
   <UiDropdownMenu>
-    <!-- outside the Tooltip's root, or the menu anchors to the Tooltip's popper -->
+    <!-- outside the Tooltip's root, or the menu anchors to the Tooltip's popper.
+         Its name starts with the locale it shows, for voice control; the
+         Tooltip keeps the label alone -->
     <UiDropdownMenuTrigger as-child>
       <SharedIconButton
         :label="$t('nav.header.lang.button')"
+        :aria-label="`${locale.toUpperCase()}, ${$t('nav.header.lang.button')}`"
         class="lit-icon [--lit-icon-on:var(--signal)]"
       >
         <span data-lit>{{ locale }}</span>
