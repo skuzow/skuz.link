@@ -20,6 +20,11 @@ const ogLocales: Record<LocaleCode, string> = {
 };
 
 const ogLocale = computed(() => ogLocales[locale.value as LocaleCode]);
+const ogLocaleAlternate = computed(() =>
+  Object.entries(ogLocales)
+    .filter(([code]) => code !== locale.value)
+    .map(([, ogCode]) => ogCode)
+);
 // the server can't see a first visit's system theme, so it renders the fallback
 const themeColor = computed(() =>
   colorMode.value === Theme.LIGHT ? ThemeColor.LIGHT : ThemeColor.DARK
@@ -77,6 +82,7 @@ useSeoMeta({
   twitterCreator: '@skuzow',
 
   ogLocale: ogLocale,
+  ogLocaleAlternate: ogLocaleAlternate,
   ogType: 'website',
   ogImageType: 'image/png',
   ogImageWidth: '1200',

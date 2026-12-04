@@ -9,17 +9,26 @@ interface SeoMeta {
 
 const seoMeta = ({ title, description, image }: SeoMeta = {}) => {
   const { origin } = useRequestURL();
-  const { path } = useRoute();
 
-  const websiteURL: string = origin + path;
+  // i18n's base URL is the site URL, so the canonical, og:url and hreflang
+  // addresses name https://skuz.link whatever address the request came to.
+  // The layout names og:locale and its alternate, with their region
+  const localeHead = useLocaleHead({ dir: false, lang: false, seo: true });
 
   useHead({
-    link: [
-      {
-        rel: 'canonical',
-        href: websiteURL
-      }
-    ]
+    // URL gives the landing its trailing slash: https://skuz.link/
+    link: () =>
+      localeHead.value.link.map((link) => ({
+        ...link,
+        href: link.href && new URL(link.href).href
+      })),
+    meta: () =>
+      localeHead.value.meta
+        .filter(({ property }) => property === 'og:url')
+        .map((meta) => ({
+          ...meta,
+          content: meta.content && new URL(String(meta.content)).href
+        }))
   });
 
   const fullTitle = computed(() => {
@@ -45,12 +54,11 @@ const seoMeta = ({ title, description, image }: SeoMeta = {}) => {
     twitterImage: image,
     twitterImageAlt: fullTitle,
 
-    ogUrl: websiteURL,
     ogTitle: fullTitle,
     ogDescription: description,
     ogImage: image,
     ogImageAlt: fullTitle,
-    ogSiteName: fullTitle
+    ogSiteName: 'skuz.link'
   });
 };
 
