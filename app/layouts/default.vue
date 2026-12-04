@@ -10,6 +10,7 @@ const { locale, locales } = useI18n();
 const colorMode = useColorMode();
 const route = useRoute();
 const localePath = useLocalePath();
+const { url: siteUrl } = useSiteConfig();
 
 type LocaleCode = (typeof locales.value)[number]['code'];
 
@@ -59,9 +60,10 @@ useHead({
       color: '#FFFFFF'
     },
 
+    // the address robots.txt gives, on https://skuz.link from every build
     {
       rel: 'sitemap',
-      href: '/sitemap.xml'
+      href: `${siteUrl}/sitemap.xml`
     }
   ]
 });
