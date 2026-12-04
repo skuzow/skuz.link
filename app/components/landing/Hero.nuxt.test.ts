@@ -135,7 +135,7 @@ describe('landing Get started', () => {
 
   it.each([
     ['/', 'Get started', '/login'],
-    ['/es', 'Empezar', '/es/login']
+    ['/es', 'Comenzar', '/es/login']
   ])('goes to login when signed out at %s', async (route, label, href) => {
     await mountLanding(route);
 
@@ -144,7 +144,7 @@ describe('landing Get started', () => {
 
   it.each([
     ['/', 'Get started', '/links'],
-    ['/es', 'Empezar', '/es/links']
+    ['/es', 'Comenzar', '/es/links']
   ])('goes to Links when signed in at %s', async (route, label, href) => {
     useState('auth:session').value = { token: 'session-token' };
     useState('auth:user').value = { name: 'Ada Lovelace', image: null };
