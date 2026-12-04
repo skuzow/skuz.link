@@ -2,6 +2,8 @@ import Markdown from 'unplugin-vue-markdown/vite';
 import type { LegalSection } from './app/types/legal';
 import { generateRuntimeConfig } from './layers/base/server/platform/runtimeConfig';
 
+const siteUrl = 'https://skuz.link';
+
 const sectionNumber = /^(\d+)\.\s*/;
 
 // "## 1. Quién gestiona skuz.link" gets the id "quien-gestiona-skuz-link":
@@ -34,15 +36,19 @@ export default defineNuxtConfig({
   },
 
   i18n: {
+    // canonical and hreflang addresses name the site, never the request's host
+    baseUrl: siteUrl,
     defaultLocale: 'en',
     locales: [
       {
         code: 'en',
+        language: 'en',
         name: 'English',
         file: 'en-US.json'
       },
       {
         code: 'es',
+        language: 'es',
         name: 'Español',
         file: 'es-ES.json'
       }
@@ -50,7 +56,7 @@ export default defineNuxtConfig({
   },
 
   site: {
-    url: 'https://skuz.link',
+    url: siteUrl,
     name: 'skuz.link'
   },
   robots: {

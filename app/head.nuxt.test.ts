@@ -1,0 +1,86 @@
+import { mountSuspended } from '@nuxt/test-utils/runtime';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { canonicalLinks, hreflangLinks, ogContents } from '@/testing/head';
+import App from './app.vue';
+
+let mounted: Awaited<ReturnType<typeof mountSuspended>> | undefined;
+
+beforeEach(() => {
+  // better-auth calls fetch on an absolute URL, which registerEndpoint misses
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+    Response.json({})
+  );
+});
+
+afterEach(() => {
+  mounted?.unmount();
+  mounted = undefined;
+  vi.restoreAllMocks();
+  document.body.innerHTML = '';
+});
+
+const mountApp = async (route: string) => {
+  mounted = await mountSuspended(App, { route, attachTo: document.body });
+};
+
+// each public page as its English and its Spanish address
+const pages = [
+  ['/', '/es'],
+  ['/login', '/es/login'],
+  ['/legal-notice', '/es/aviso-legal'],
+  ['/privacy', '/es/privacidad'],
+  ['/terms', '/es/terminos']
+] as const;
+
+const addresses = pages.flatMap(([en, es]) => [
+  { path: en, en, es, locale: 'en_US', alternate: 'es_ES' },
+  { path: es, en, es, locale: 'es_ES', alternate: 'en_US' }
+]);
+
+describe('page head', () => {
+  describe.each(addresses)(
+    'at $path',
+    ({ path, en, es, locale, alternate }) => {
+      it('names its one canonical address on https://skuz.link', async () => {
+        await mountApp(path);
+
+        await vi.waitFor(() => {
+          expect(canonicalLinks()).toEqual([`https://skuz.link${path}`]);
+          expect(ogContents('og:url')).toEqual([`https://skuz.link${path}`]);
+        });
+      });
+
+      it('names the site "skuz.link" on share cards', async () => {
+        await mountApp(path);
+
+        await vi.waitFor(() =>
+          expect(ogContents('og:site_name')).toEqual(['skuz.link'])
+        );
+      });
+
+      it('lists its English, Spanish and default addresses once each', async () => {
+        await mountApp(path);
+
+        await vi.waitFor(() =>
+          expect(hreflangLinks()).toEqual(
+            expect.arrayContaining([
+              ['en', `https://skuz.link${en}`],
+              ['es', `https://skuz.link${es}`],
+              ['x-default', `https://skuz.link${en}`]
+            ])
+          )
+        );
+        expect(hreflangLinks()).toHaveLength(3);
+      });
+
+      it('names its language and the other one for share cards', async () => {
+        await mountApp(path);
+
+        await vi.waitFor(() => {
+          expect(ogContents('og:locale')).toEqual([locale]);
+          expect(ogContents('og:locale:alternate')).toEqual([alternate]);
+        });
+      });
+    }
+  );
+});
