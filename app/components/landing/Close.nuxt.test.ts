@@ -106,7 +106,7 @@ describe('closing Get started', () => {
 
   it.each([
     ['/', 'Get started', '/login'],
-    ['/es', 'Empezar', '/es/login']
+    ['/es', 'Comenzar', '/es/login']
   ] as const)(
     'goes to login when signed out at %s',
     async (route, label, href) => {
@@ -118,7 +118,7 @@ describe('closing Get started', () => {
 
   it.each([
     ['/', 'Get started', '/links'],
-    ['/es', 'Empezar', '/es/links']
+    ['/es', 'Comenzar', '/es/links']
   ] as const)(
     'goes to Links when signed in at %s',
     async (route, label, href) => {
