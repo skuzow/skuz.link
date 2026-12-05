@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { SITE_URL } from '#layers/base/app/constants/site.constant';
 import { cn } from '#layers/base/app/lib/utils';
 import { Theme, ThemeColor } from '@/constants/theme.constant';
 
@@ -19,6 +20,11 @@ const ogLocales: Record<LocaleCode, string> = {
 };
 
 const ogLocale = computed(() => ogLocales[locale.value as LocaleCode]);
+const ogLocaleAlternate = computed(() =>
+  Object.entries(ogLocales)
+    .filter(([code]) => code !== locale.value)
+    .map(([, ogCode]) => ogCode)
+);
 // the server can't see a first visit's system theme, so it renders the fallback
 const themeColor = computed(() =>
   colorMode.value === Theme.LIGHT ? ThemeColor.LIGHT : ThemeColor.DARK
@@ -59,9 +65,10 @@ useHead({
       color: '#FFFFFF'
     },
 
+    // the address robots.txt gives, on https://skuz.link from every build
     {
       rel: 'sitemap',
-      href: '/sitemap.xml'
+      href: `${SITE_URL}/sitemap.xml`
     }
   ]
 });
@@ -75,6 +82,7 @@ useSeoMeta({
   twitterCreator: '@skuzow',
 
   ogLocale: ogLocale,
+  ogLocaleAlternate: ogLocaleAlternate,
   ogType: 'website',
   ogImageType: 'image/png',
   ogImageWidth: '1200',

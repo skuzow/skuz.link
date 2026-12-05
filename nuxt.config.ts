@@ -1,5 +1,6 @@
 import Markdown from 'unplugin-vue-markdown/vite';
 import type { LegalSection } from './app/types/legal';
+import { SITE_NAME, SITE_URL } from './layers/base/app/constants/site.constant';
 import { generateRuntimeConfig } from './layers/base/server/platform/runtimeConfig';
 
 const sectionNumber = /^(\d+)\.\s*/;
@@ -34,15 +35,19 @@ export default defineNuxtConfig({
   },
 
   i18n: {
+    // canonical and hreflang addresses name the site, never the request's host
+    baseUrl: SITE_URL,
     defaultLocale: 'en',
     locales: [
       {
         code: 'en',
+        language: 'en',
         name: 'English',
         file: 'en-US.json'
       },
       {
         code: 'es',
+        language: 'es',
         name: 'Español',
         file: 'es-ES.json'
       }
@@ -50,12 +55,17 @@ export default defineNuxtConfig({
   },
 
   site: {
-    indexable: false // TODO: remove when ready to launch,
-    // url: 'https://skuz.link',
-    // name: 'skuz.link'
+    url: SITE_URL,
+    name: SITE_NAME
   },
   robots: {
     disallow: ['/links']
+  },
+  // one sitemap at /sitemap.xml, with every page's en, es and x-default
+  // alternates. Per-locale sitemaps would put an index there, which the
+  // module answers with an HTML refresh that search engines don't follow
+  sitemap: {
+    sitemaps: false
   },
 
   runtimeConfig: generateRuntimeConfig(),

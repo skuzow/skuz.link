@@ -148,7 +148,7 @@ describe('error page', () => {
 
   it('shows the language and theme Tooltips, because the layout provides them here too', async () => {
     await mountErrorPage(404, '/typo');
-    expect(await menuTooltip('Toggle language')).toBe('Toggle language');
+    expect(await menuTooltip('EN, Toggle language')).toBe('Toggle language');
     mounted?.unmount();
 
     await mountErrorPage(404, '/es/typo');
@@ -158,7 +158,7 @@ describe('error page', () => {
   it('offers the Spanish path from the language menu at an unprefixed path', async () => {
     await mountErrorPage(404, '/typo');
 
-    await openLangMenu('Toggle language');
+    await openLangMenu('EN, Toggle language');
 
     expect(langMenuLink('ES')).toBe('/es/typo');
   });
@@ -166,7 +166,7 @@ describe('error page', () => {
   it('offers the unprefixed path from the language menu at a Spanish path', async () => {
     await mountErrorPage(404, '/es/typo');
 
-    await openLangMenu('Alternar idioma');
+    await openLangMenu('ES, Alternar idioma');
 
     expect(langMenuLink('EN')).toBe('/typo');
   });

@@ -119,7 +119,7 @@ describe('app header', () => {
   it('marks English as the current language at an unprefixed path', async () => {
     await mountApp('/');
 
-    await openLangMenu('Toggle language');
+    await openLangMenu('EN, Toggle language');
 
     expect(langMenuRow('EN')?.getAttribute('aria-current')).toBe('true');
     expect(langMenuRow('ES')?.hasAttribute('aria-current')).toBe(false);
@@ -128,7 +128,7 @@ describe('app header', () => {
   it('marks Spanish as the current language at a Spanish path', async () => {
     await mountApp('/es');
 
-    await openLangMenu('Alternar idioma');
+    await openLangMenu('ES, Alternar idioma');
 
     expect(langMenuRow('ES')?.getAttribute('aria-current')).toBe('true');
     expect(langMenuRow('EN')?.hasAttribute('aria-current')).toBe(false);
@@ -136,7 +136,7 @@ describe('app header', () => {
 
   it('shows the same words as the label in the language and theme Tooltips', async () => {
     await mountApp('/');
-    expect(await menuTooltip('Toggle language')).toBe('Toggle language');
+    expect(await menuTooltip('EN, Toggle language')).toBe('Toggle language');
     mounted?.unmount();
 
     await mountApp('/es');
@@ -272,7 +272,7 @@ describe('legal notice', () => {
   it('offers the Spanish path from the language menu at its English path', async () => {
     await mountApp('/legal-notice');
 
-    await openLangMenu('Toggle language');
+    await openLangMenu('EN, Toggle language');
 
     expect(langMenuLink('ES')).toBe('/es/aviso-legal');
   });
@@ -280,7 +280,7 @@ describe('legal notice', () => {
   it('offers the English path from the language menu at its Spanish path', async () => {
     await mountApp('/es/aviso-legal');
 
-    await openLangMenu('Alternar idioma');
+    await openLangMenu('ES, Alternar idioma');
 
     expect(langMenuLink('EN')).toBe('/legal-notice');
   });
@@ -321,7 +321,7 @@ describe('terms of use', () => {
   it('offers the Spanish path from the language menu at its English path', async () => {
     await mountApp('/terms');
 
-    await openLangMenu('Toggle language');
+    await openLangMenu('EN, Toggle language');
 
     expect(langMenuLink('ES')).toBe('/es/terminos');
   });
@@ -329,7 +329,7 @@ describe('terms of use', () => {
   it('offers the English path from the language menu at its Spanish path', async () => {
     await mountApp('/es/terminos');
 
-    await openLangMenu('Alternar idioma');
+    await openLangMenu('ES, Alternar idioma');
 
     expect(langMenuLink('EN')).toBe('/terms');
   });
@@ -438,7 +438,7 @@ describe('privacy policy', () => {
   it('offers the Spanish path from the language menu at its English path', async () => {
     await mountApp('/privacy');
 
-    await openLangMenu('Toggle language');
+    await openLangMenu('EN, Toggle language');
 
     expect(langMenuLink('ES')).toBe('/es/privacidad');
   });
@@ -446,7 +446,7 @@ describe('privacy policy', () => {
   it('offers the English path from the language menu at its Spanish path', async () => {
     await mountApp('/es/privacidad');
 
-    await openLangMenu('Alternar idioma');
+    await openLangMenu('ES, Alternar idioma');
 
     expect(langMenuLink('EN')).toBe('/privacy');
   });

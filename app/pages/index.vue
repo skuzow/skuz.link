@@ -1,9 +1,32 @@
 <script lang="ts" setup>
-seoMeta();
+import { SITE_NAME, SITE_URL } from '#layers/base/app/constants/site.constant';
+
+const { t: $t } = useI18n();
+
+seoMeta({
+  fullTitle: $t('landing.title'),
+  description: $t('landing.subline')
+});
+
+// tells search engines the site's name, inline so the page loads nothing more
+useHead({
+  script: [
+    {
+      type: 'application/ld+json',
+      innerHTML: JSON.stringify({
+        '@context': 'https://schema.org',
+        '@type': 'WebSite',
+        name: SITE_NAME,
+        // URL gives it its trailing slash: https://skuz.link/
+        url: new URL(SITE_URL).href
+      })
+    }
+  ]
+});
 </script>
 
 <template>
-  <SharedFadeIn>
+  <div>
     <LandingHero />
     <LandingTour />
     <LandingFacts />
@@ -19,5 +42,5 @@ seoMeta();
     <LandingSteps />
     <LandingFaq />
     <LandingClose />
-  </SharedFadeIn>
+  </div>
 </template>
