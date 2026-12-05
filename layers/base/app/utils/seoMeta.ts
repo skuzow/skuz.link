@@ -1,5 +1,5 @@
 import type { MaybeRefOrGetter } from 'vue';
-import { SITE_NAME } from '#layers/base/app/constants/site.constant';
+import { SITE_NAME, SITE_URL } from '#layers/base/app/constants/site.constant';
 
 interface SeoMeta {
   // a getter follows a title that changes once the page has opened
@@ -11,8 +11,6 @@ interface SeoMeta {
 }
 
 const seoMeta = ({ title, wholeTitle, description, image }: SeoMeta = {}) => {
-  const { origin } = useRequestURL();
-
   // i18n's base URL is the site URL, so the canonical, og:url and hreflang
   // addresses name https://skuz.link whatever address the request came to.
   // The layout names og:locale and its alternate, with their region
@@ -48,7 +46,8 @@ const seoMeta = ({ title, wholeTitle, description, image }: SeoMeta = {}) => {
     description = $t('description');
   }
 
-  if (!image) image = origin + '/images/website.png';
+  // from the site URL too, like the canonical address
+  if (!image) image = `${SITE_URL}/images/website.png`;
 
   useSeoMeta({
     title: fullTitle,

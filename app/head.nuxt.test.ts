@@ -64,6 +64,16 @@ describe('page head', () => {
         );
       });
 
+      it('shows the share card image from https://skuz.link', async () => {
+        await mountApp(path);
+
+        const image = 'https://skuz.link/images/website.png';
+        await vi.waitFor(() => {
+          expect(ogContents('og:image')).toEqual([image]);
+          expect(namedContents('twitter:image')).toEqual([image]);
+        });
+      });
+
       it('lists its English, Spanish and default addresses once each', async () => {
         await mountApp(path);
 
