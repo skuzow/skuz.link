@@ -1,8 +1,7 @@
 import Markdown from 'unplugin-vue-markdown/vite';
 import type { LegalSection } from './app/types/legal';
+import { SITE_NAME, SITE_URL } from './layers/base/app/constants/site.constant';
 import { generateRuntimeConfig } from './layers/base/server/platform/runtimeConfig';
-
-const siteUrl = 'https://skuz.link';
 
 const sectionNumber = /^(\d+)\.\s*/;
 
@@ -37,7 +36,7 @@ export default defineNuxtConfig({
 
   i18n: {
     // canonical and hreflang addresses name the site, never the request's host
-    baseUrl: siteUrl,
+    baseUrl: SITE_URL,
     defaultLocale: 'en',
     locales: [
       {
@@ -56,8 +55,8 @@ export default defineNuxtConfig({
   },
 
   site: {
-    url: siteUrl,
-    name: 'skuz.link'
+    url: SITE_URL,
+    name: SITE_NAME
   },
   robots: {
     disallow: ['/links']

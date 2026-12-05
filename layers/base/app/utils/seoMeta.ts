@@ -1,44 +1,46 @@
 import type { MaybeRefOrGetter } from 'vue';
+import { SITE_NAME, SITE_URL } from '#layers/base/app/constants/site.constant';
 
 interface SeoMeta {
   // a getter follows a title that changes once the page has opened
   title?: MaybeRefOrGetter<string | undefined>;
-  // the whole title, in place of "<title> - skuz.link"
-  wholeTitle?: string;
+  // the whole title, in place of "<title> - skuz.link" with its suffix
+  fullTitle?: string;
   description?: string;
   image?: string | null;
 }
 
-const seoMeta = ({ title, wholeTitle, description, image }: SeoMeta = {}) => {
-  const { origin } = useRequestURL();
+// URL gives the landing its trailing slash: https://skuz.link/
+const normalizeAddress = (address: unknown) =>
+  address ? new URL(String(address)).href : undefined;
 
+const seoMeta = ({ title, fullTitle, description, image }: SeoMeta = {}) => {
   // i18n's base URL is the site URL, so the canonical, og:url and hreflang
   // addresses name https://skuz.link whatever address the request came to.
   // The layout names og:locale and its alternate, with their region
   const localeHead = useLocaleHead({ dir: false, lang: false, seo: true });
 
   useHead({
-    // URL gives the landing its trailing slash: https://skuz.link/
     link: () =>
       localeHead.value.link.map((link) => ({
         ...link,
-        href: link.href && new URL(link.href).href
+        href: normalizeAddress(link.href)
       })),
     meta: () =>
       localeHead.value.meta
         .filter(({ property }) => property === 'og:url')
         .map((meta) => ({
           ...meta,
-          content: meta.content && new URL(String(meta.content)).href
+          content: normalizeAddress(meta.content)
         }))
   });
 
-  const fullTitle = computed(() => {
-    if (wholeTitle) return wholeTitle;
+  const headTitle = computed(() => {
+    if (fullTitle) return fullTitle;
 
     const value = toValue(title);
 
-    return value ? `${value} - skuz.link` : 'skuz.link';
+    return value ? `${value} - ${SITE_NAME}` : SITE_NAME;
   });
 
   if (!description) {
@@ -47,22 +49,23 @@ const seoMeta = ({ title, wholeTitle, description, image }: SeoMeta = {}) => {
     description = $t('description');
   }
 
-  if (!image) image = origin + '/images/website.png';
+  // from the site URL too, like the canonical address
+  if (!image) image = `${SITE_URL}/images/website.png`;
 
   useSeoMeta({
-    title: fullTitle,
+    title: headTitle,
     description: description,
 
-    twitterTitle: fullTitle,
+    twitterTitle: headTitle,
     twitterDescription: description,
     twitterImage: image,
-    twitterImageAlt: fullTitle,
+    twitterImageAlt: headTitle,
 
-    ogTitle: fullTitle,
+    ogTitle: headTitle,
     ogDescription: description,
     ogImage: image,
-    ogImageAlt: fullTitle,
-    ogSiteName: 'skuz.link'
+    ogImageAlt: headTitle,
+    ogSiteName: SITE_NAME
   });
 };
 

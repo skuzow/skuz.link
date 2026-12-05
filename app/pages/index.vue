@@ -1,10 +1,10 @@
 <script lang="ts" setup>
+import { SITE_NAME, SITE_URL } from '#layers/base/app/constants/site.constant';
+
 const { t: $t } = useI18n();
-// i18n's base URL is the site URL, as for the canonical address
-const siteUrl = useRuntimeConfig().public.i18n.baseUrl;
 
 seoMeta({
-  wholeTitle: $t('landing.title'),
+  fullTitle: $t('landing.title'),
   description: $t('landing.subline')
 });
 
@@ -16,9 +16,9 @@ useHead({
       innerHTML: JSON.stringify({
         '@context': 'https://schema.org',
         '@type': 'WebSite',
-        name: 'skuz.link',
+        name: SITE_NAME,
         // URL gives it its trailing slash: https://skuz.link/
-        url: new URL(siteUrl).href
+        url: new URL(SITE_URL).href
       })
     }
   ]

@@ -1,5 +1,6 @@
 // The crawl checks: robots.txt and the sitemap, fetched from the server being
 // measured. Each check answers { name, pass, detail }.
+import { SITE_URL } from '../../layers/base/app/constants/site.constant.ts';
 
 const PRIVATE = ['/links', '/es/links'];
 
@@ -25,15 +26,18 @@ const parseRobots = (text) => {
   const sitemaps = [];
 
   for (const raw of text.split(/\r?\n/)) {
-    const line = raw.replace(/#.*/, '').trim();
-    const match = /^([\w-]+)\s*:\s*(.*)$/.exec(line);
-    if (!match) continue;
-    const [, field, value] = match;
-    const name = field.toLowerCase();
+    const line = raw.split('#')[0];
+    const colon = line.indexOf(':');
+    const name = line.slice(0, colon).trim().toLowerCase();
+    if (colon < 0 || !/^[\w-]+$/.test(name)) continue;
+    const value = line.slice(colon + 1).trim();
 
     if (name === 'sitemap') sitemaps.push(value);
     else if (name === 'user-agent') {
-      if (!lastWasAgent) groups.push((group = { agents: [], rules: [] }));
+      if (!lastWasAgent) {
+        group = { agents: [], rules: [] };
+        groups.push(group);
+      }
       group.agents.push(value.toLowerCase());
       lastWasAgent = true;
       continue;
@@ -54,7 +58,7 @@ const ruleMatches = (rule, path) => {
   const pattern = rule.path
     .replace(/\$$/, '')
     .split('*')
-    .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
+    .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, String.raw`\$&`))
     .join('.*');
   return new RegExp(`^${pattern}${anchored ? '$' : ''}`).test(path);
 };
@@ -72,6 +76,15 @@ const isAllowed = (rules, path) => {
 
 const list = (items) => items.join(', ');
 
+// every build names the production address, whatever host serves it
+const isOnSite = (url) => {
+  try {
+    return new URL(url).origin === new URL(SITE_URL).origin;
+  } catch {
+    return false;
+  }
+};
+
 const checkRobots = ({ rules, sitemaps }, addresses) => {
   const blocked = addresses.filter((address) => !isAllowed(rules, address));
   const open = PRIVATE.filter((path) => isAllowed(rules, path));
@@ -87,8 +100,8 @@ const checkRobots = ({ rules, sitemaps }, addresses) => {
       detail: open.length ? `allows ${list(open)}` : undefined
     },
     {
-      name: 'robots.txt lists the sitemap',
-      pass: sitemaps.length > 0,
+      name: `robots.txt lists the sitemap on ${SITE_URL}`,
+      pass: sitemaps.length > 0 && sitemaps.every(isOnSite),
       detail: sitemaps.length ? list(sitemaps) : 'no Sitemap line'
     }
   ];
@@ -103,12 +116,12 @@ const decode = (text) =>
     .replaceAll('&amp;', '&');
 
 const tagValues = (xml, tag) =>
-  [...xml.matchAll(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`, 'g'))].map(
-    ([, value]) => decode(value.trim())
-  );
+  [
+    ...xml.matchAll(new RegExp(String.raw`<${tag}>([\s\S]*?)</${tag}>`, 'g'))
+  ].map(([, value]) => decode(value.trim()));
 
 const attribute = (tag, name) =>
-  decode(new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1] ?? '');
+  decode(new RegExp(String.raw`\s${name}="([^"]*)"`).exec(tag)?.[1] ?? '');
 
 const pathOf = (url) => {
   try {
@@ -118,8 +131,9 @@ const pathOf = (url) => {
   }
 };
 
-// the <url> entries, following a sitemap index to its sitemaps
-const readSitemap = async (url, origin, depth = 0) => {
+// the <url> entries, with their full addresses, following a sitemap index to
+// its sitemaps. `sitemaps` collects each sitemap address the index names
+const readSitemap = async (url, origin, sitemaps, depth = 0) => {
   // the sitemap names the production address; fetch its path from the
   // server being measured
   const { status, type, text } = await get(new URL(pathOf(url), origin));
@@ -128,8 +142,10 @@ const readSitemap = async (url, origin, depth = 0) => {
     throw new Error(`${pathOf(url)} isn't XML (${type || 'no content type'})`);
 
   if (/<sitemapindex[\s>]/.test(text) && depth === 0) {
+    const locs = tagValues(text, 'loc');
+    sitemaps.push(...locs);
     const entries = await Promise.all(
-      tagValues(text, 'loc').map((loc) => readSitemap(loc, origin, 1))
+      locs.map((loc) => readSitemap(loc, origin, sitemaps, 1))
     );
     return entries.flat();
   }
@@ -137,20 +153,17 @@ const readSitemap = async (url, origin, depth = 0) => {
     throw new Error(`${pathOf(url)} has no <urlset>`);
 
   return [...text.matchAll(/<url>([\s\S]*?)<\/url>/g)].map(([, entry]) => ({
-    path: pathOf(tagValues(entry, 'loc')[0] ?? ''),
+    loc: tagValues(entry, 'loc')[0] ?? '',
     alternates: Object.fromEntries(
       [...entry.matchAll(/<xhtml:link\b[^>]*>/g)]
         .filter(([tag]) => attribute(tag, 'rel') === 'alternate')
-        .map(([tag]) => [
-          attribute(tag, 'hreflang'),
-          pathOf(attribute(tag, 'href'))
-        ])
+        .map(([tag]) => [attribute(tag, 'hreflang'), attribute(tag, 'href')])
     )
   }));
 };
 
-const checkSitemap = (entries, addresses) => {
-  const paths = entries.map((entry) => entry.path);
+const checkSitemap = (entries, sitemaps, addresses) => {
+  const paths = entries.map((entry) => pathOf(entry.loc));
   const missing = addresses.filter((address) => !paths.includes(address));
   const extra = paths.filter(
     (path, index) => !addresses.includes(path) || paths.indexOf(path) !== index
@@ -158,10 +171,17 @@ const checkSitemap = (entries, addresses) => {
   const withoutAlternates = entries
     .filter((entry) =>
       ALTERNATES.some(
-        (language) => !addresses.includes(entry.alternates[language])
+        (language) => !addresses.includes(pathOf(entry.alternates[language]))
       )
     )
-    .map((entry) => entry.path);
+    .map((entry) => pathOf(entry.loc));
+  const offSite = [
+    ...sitemaps,
+    ...entries.flatMap((entry) => [
+      entry.loc,
+      ...Object.values(entry.alternates)
+    ])
+  ].filter((url) => !isOnSite(url));
 
   return [
     {
@@ -180,6 +200,13 @@ const checkSitemap = (entries, addresses) => {
       pass: !withoutAlternates.length,
       detail: withoutAlternates.length
         ? `missing or off the list on ${list(withoutAlternates)}`
+        : undefined
+    },
+    {
+      name: `The sitemap names every address on ${SITE_URL}`,
+      pass: !offSite.length,
+      detail: offSite.length
+        ? `names ${list([...new Set(offSite)])}`
         : undefined
     }
   ];
@@ -206,14 +233,15 @@ export async function checkCrawlFiles(origin, addresses) {
 
   const sitemap = parsed.sitemaps[0] ?? '/sitemap.xml';
   try {
-    const entries = await readSitemap(sitemap, origin);
+    const sitemaps = [];
+    const entries = await readSitemap(sitemap, origin, sitemaps);
     checks.push(
       {
         name: 'The sitemap is served as XML',
         pass: true,
         detail: pathOf(sitemap)
       },
-      ...checkSitemap(entries, addresses)
+      ...checkSitemap(entries, sitemaps, addresses)
     );
   } catch (error) {
     checks.push({
