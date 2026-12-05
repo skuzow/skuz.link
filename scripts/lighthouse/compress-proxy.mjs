@@ -75,6 +75,14 @@ const compressedHeaders = (headers, encoding) => {
   return compressed;
 };
 
+// Only the path and query of a request go on to the Worker. A request line in
+// absolute form, such as `GET http://example.com/ HTTP/1.1`, keeps its path
+// and loses its host, so the proxy never reaches past the Worker.
+const workerPath = (url) => {
+  const { pathname, search } = new URL(url ?? '/', 'http://worker.invalid');
+  return `${pathname}${search}`;
+};
+
 export function startCompressProxy({ host, port, upstreamPort }) {
   const agent = new Agent({ keepAlive: true });
   const sockets = new Set();
@@ -85,7 +93,7 @@ export function startCompressProxy({ host, port, upstreamPort }) {
         host,
         port: upstreamPort,
         method: req.method,
-        path: req.url,
+        path: workerPath(req.url),
         agent,
         headers: { ...endToEnd(req.headers), 'accept-encoding': 'identity' }
       },
