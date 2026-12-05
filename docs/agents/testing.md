@@ -9,6 +9,8 @@ Tests sit next to their source, in root or inside a layer (`layers/<name>/`). Th
 
 For example, the background-task test lives in `layers/base/server/platform/` and runs in `server`. A test of the composed app lives in root: one that needs several layers, or the values root sets in `app.config`. Examples are the route middleware tests in root `app/middleware/` and the account deletion test in root `server/api/auth/`. Both node projects alias `#layers/<name>` the way Nuxt does, so layer code and its tests import other layers through that alias.
 
+A page's test lives beside the component the page renders, not in `pages/`: Nuxt makes a route of every file in `pages/`, test files included.
+
 Vitest caches transformed modules in `node_modules/.vitest-cache`, and a build plugin change doesn't invalidate them. After changing the Markdown rules in `nuxt.config.ts`, run `pnpm vitest --clearCache`, or tests keep seeing the old legal texts.
 
 ## Server integration tests

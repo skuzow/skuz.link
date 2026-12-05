@@ -14,6 +14,8 @@ The 10 public addresses, in English and Spanish:
 | `/privacy`      | `/es/privacidad`  |
 | `/terms`        | `/es/terminos`    |
 
+They're listed in `scripts/lighthouse/index.mjs` and in `app/head.nuxt.test.ts`, so a new public page goes in both.
+
 ## Run it
 
 Both modes build the app for production with throwaway secrets, into `.cache/lighthouse`, and serve it with wrangler on a fresh local D1, compressed as Cloudflare compresses it. They never read the real `.env` or touch your local D1, and a `pnpm dev` in the same checkout keeps running.
