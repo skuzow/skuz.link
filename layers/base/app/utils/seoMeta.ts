@@ -3,11 +3,13 @@ import type { MaybeRefOrGetter } from 'vue';
 interface SeoMeta {
   // a getter follows a title that changes once the page has opened
   title?: MaybeRefOrGetter<string | undefined>;
+  // the whole title, in place of "<title> - skuz.link"
+  wholeTitle?: string;
   description?: string;
   image?: string | null;
 }
 
-const seoMeta = ({ title, description, image }: SeoMeta = {}) => {
+const seoMeta = ({ title, wholeTitle, description, image }: SeoMeta = {}) => {
   const { origin } = useRequestURL();
 
   // i18n's base URL is the site URL, so the canonical, og:url and hreflang
@@ -32,6 +34,8 @@ const seoMeta = ({ title, description, image }: SeoMeta = {}) => {
   });
 
   const fullTitle = computed(() => {
+    if (wholeTitle) return wholeTitle;
+
     const value = toValue(title);
 
     return value ? `${value} - skuz.link` : 'skuz.link';

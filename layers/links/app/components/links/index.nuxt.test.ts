@@ -5,6 +5,8 @@ import { TooltipProvider } from '#layers/base/app/components/ui/tooltip';
 import type { Link } from '#layers/links/shared/domain/link.type';
 import { makeLink } from '#layers/links/app/testing/fixtures';
 import Links from './index.vue';
+// beside the component, because Nuxt would route a test file in pages/
+import LinksPage from '#layers/links/app/pages/links/index.vue';
 
 const getLinks = vi.fn((): Link[] => []);
 
@@ -126,4 +128,43 @@ describe('Links', () => {
       expect(liveRegion(wrapper).text()).toBe('');
     });
   });
+});
+
+describe('Links page', () => {
+  const mountPage = async (route: string) => {
+    const wrapper = await mountSuspended(
+      { render: () => h(TooltipProvider, () => h(LinksPage)) },
+      { route, attachTo: document.body }
+    );
+    await flushPromises();
+    mounted.push(wrapper);
+  };
+
+  const description = () =>
+    document.head
+      .querySelector('meta[name="description"]')
+      ?.getAttribute('content');
+
+  it.each([
+    {
+      route: '/links',
+      subline:
+        'Simple, fast, and reliable URL shortener. Take control of every link you share.'
+    },
+    {
+      route: '/es/links',
+      subline:
+        'Acortador de URLs simple, rápido y fiable. Toma el control de cada enlace que compartes.'
+    }
+  ])(
+    'at $route is titled "Links - skuz.link" and falls back to the site description',
+    async ({ route, subline }) => {
+      await mountPage(route);
+
+      await vi.waitFor(() => {
+        expect(document.title).toBe('Links - skuz.link');
+        expect(description()).toBe(subline);
+      });
+    }
+  );
 });

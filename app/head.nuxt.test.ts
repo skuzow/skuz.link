@@ -1,6 +1,12 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { canonicalLinks, hreflangLinks, ogContents } from '@/testing/head';
+import {
+  canonicalLinks,
+  hreflangLinks,
+  jsonLdBlocks,
+  namedContents,
+  ogContents
+} from '@/testing/head';
 import App from './app.vue';
 
 let mounted: Awaited<ReturnType<typeof mountSuspended>> | undefined;
@@ -83,4 +89,82 @@ describe('page head', () => {
       });
     }
   );
+});
+
+// each public page's title in its English and its Spanish address
+const titles = [
+  ['/', 'skuz.link - URL shortener'],
+  ['/es', 'skuz.link - Acortador de URLs'],
+  ['/login', 'Login - skuz.link'],
+  ['/es/login', 'Iniciar sesión - skuz.link'],
+  ['/legal-notice', 'Legal notice - skuz.link'],
+  ['/es/aviso-legal', 'Aviso legal - skuz.link'],
+  ['/privacy', 'Privacy policy - skuz.link'],
+  ['/es/privacidad', 'Política de privacidad - skuz.link'],
+  ['/terms', 'Terms of use - skuz.link'],
+  ['/es/terminos', 'Términos de uso - skuz.link']
+] as const;
+
+describe('page title', () => {
+  it.each(titles)('at %s reads "%s"', async (path, title) => {
+    await mountApp(path);
+
+    await vi.waitFor(() => {
+      expect(document.title).toBe(title);
+      expect(ogContents('og:title')).toEqual([title]);
+      expect(namedContents('twitter:title')).toEqual([title]);
+    });
+  });
+});
+
+describe('landing', () => {
+  const landings = [
+    {
+      path: '/',
+      subline:
+        'Simple, fast, and reliable URL shortener. Take control of every link you share.'
+    },
+    {
+      path: '/es',
+      subline:
+        'Acortador de URLs simple, rápido y fiable. Toma el control de cada enlace que compartes.'
+    }
+  ];
+
+  describe.each(landings)('at $path', ({ path, subline }) => {
+    it("describes itself with the Hero's subline", async () => {
+      await mountApp(path);
+
+      await vi.waitFor(() => {
+        expect(namedContents('description')).toEqual([subline]);
+        expect(ogContents('og:description')).toEqual([subline]);
+        expect(namedContents('twitter:description')).toEqual([subline]);
+      });
+    });
+
+    it('tells search engines the site is named skuz.link', async () => {
+      await mountApp(path);
+
+      await vi.waitFor(() =>
+        expect(jsonLdBlocks()).toEqual([
+          {
+            src: null,
+            data: {
+              '@context': 'https://schema.org',
+              '@type': 'WebSite',
+              name: 'skuz.link',
+              url: 'https://skuz.link/'
+            }
+          }
+        ])
+      );
+    });
+  });
+
+  it('is the only page with the WebSite block', async () => {
+    await mountApp('/login');
+
+    await vi.waitFor(() => expect(document.title).toBe('Login - skuz.link'));
+    expect(jsonLdBlocks()).toEqual([]);
+  });
 });
