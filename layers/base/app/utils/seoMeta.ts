@@ -11,7 +11,7 @@ interface SeoMeta {
 }
 
 // URL gives the landing its trailing slash: https://skuz.link/
-const normalizeAddress = (address: unknown) =>
+const normalizeAddress = (address?: string | number) =>
   address ? new URL(String(address)).href : undefined;
 
 const seoMeta = ({ title, fullTitle, description, image }: SeoMeta = {}) => {
