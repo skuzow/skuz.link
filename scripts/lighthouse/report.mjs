@@ -72,7 +72,7 @@ const crawlTable = (checks) =>
     ],
     checks.map((check) => [
       check.name,
-      `${check.pass ? '✓' : '✗'}${check.detail ? ` ${check.detail}` : ''}`
+      [check.pass ? '✓' : '✗', check.detail].filter(Boolean).join(' ')
     ])
   );
 

@@ -9,8 +9,16 @@ import { constants, createBrotliCompress, createGzip } from 'node:zlib';
 
 // the content types Cloudflare compresses:
 // https://developers.cloudflare.com/speed/optimization/content/compression/
-const COMPRESSIBLE =
-  /^(?:text\/|application\/(?:javascript|x-javascript|json|xml|wasm|[\w.-]+\+(?:json|xml))|image\/(?:svg\+xml|x-icon|vnd\.microsoft\.icon)|font\/(?:ttf|otf))/i;
+const COMPRESSIBLE = [
+  /^text\//i,
+  /^application\/(?:javascript|x-javascript|json|xml|wasm)/i,
+  /^application\/[\w.-]+\+(?:json|xml)/i,
+  /^image\/(?:svg\+xml|x-icon|vnd\.microsoft\.icon)/i,
+  /^font\/(?:ttf|otf)/i
+];
+
+const isCompressible = (type) =>
+  COMPRESSIBLE.some((pattern) => pattern.test(type));
 
 // production's Brotli: at this quality the landing's HTML comes to the same
 // 27 KB that skuz.link sends
@@ -29,7 +37,7 @@ const endToEnd = (headers) =>
     Object.entries(headers).filter(([name]) => !HOP_BY_HOP.has(name))
   );
 
-const accepts = (acceptEncoding = '', encoding) =>
+const accepts = (encoding, acceptEncoding = '') =>
   acceptEncoding.split(',').some((part) => {
     const [name, ...params] = part.split(';').map((piece) => piece.trim());
     const quality = params.find((param) => param.startsWith('q='));
@@ -47,11 +55,11 @@ const chooseEncoding = (req, upstream) => {
     statusCode === 304 ||
     headers['content-encoding'] ||
     /no-transform/i.test(headers['cache-control'] ?? '') ||
-    !COMPRESSIBLE.test(headers['content-type'] ?? '');
+    !isCompressible(headers['content-type'] ?? '');
   if (skip) return undefined;
 
   return ['br', 'gzip'].find((encoding) =>
-    accepts(req.headers['accept-encoding'], encoding)
+    accepts(encoding, req.headers['accept-encoding'])
   );
 };
 
@@ -130,17 +138,15 @@ export function startCompressProxy({ host, port, upstreamPort }) {
     socket.once('close', () => sockets.delete(socket));
   });
 
+  const close = () =>
+    new Promise((done) => {
+      server.close(() => done());
+      for (const socket of sockets) socket.destroy();
+      agent.destroy();
+    });
+
   return new Promise((resolve, reject) => {
     server.once('error', reject);
-    server.listen(port, host, () =>
-      resolve({
-        close: () =>
-          new Promise((done) => {
-            server.close(() => done());
-            for (const socket of sockets) socket.destroy();
-            agent.destroy();
-          })
-      })
-    );
+    server.listen(port, host, () => resolve({ close }));
   });
 }

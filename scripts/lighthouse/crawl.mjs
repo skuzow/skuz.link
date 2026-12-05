@@ -26,15 +26,18 @@ const parseRobots = (text) => {
   const sitemaps = [];
 
   for (const raw of text.split(/\r?\n/)) {
-    const line = raw.replace(/#.*/, '').trim();
-    const match = /^([\w-]+)\s*:\s*(.*)$/.exec(line);
-    if (!match) continue;
-    const [, field, value] = match;
-    const name = field.toLowerCase();
+    const line = raw.split('#')[0];
+    const colon = line.indexOf(':');
+    const name = line.slice(0, colon).trim().toLowerCase();
+    if (colon < 0 || !/^[\w-]+$/.test(name)) continue;
+    const value = line.slice(colon + 1).trim();
 
     if (name === 'sitemap') sitemaps.push(value);
     else if (name === 'user-agent') {
-      if (!lastWasAgent) groups.push((group = { agents: [], rules: [] }));
+      if (!lastWasAgent) {
+        group = { agents: [], rules: [] };
+        groups.push(group);
+      }
       group.agents.push(value.toLowerCase());
       lastWasAgent = true;
       continue;
@@ -55,7 +58,7 @@ const ruleMatches = (rule, path) => {
   const pattern = rule.path
     .replace(/\$$/, '')
     .split('*')
-    .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
+    .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, String.raw`\$&`))
     .join('.*');
   return new RegExp(`^${pattern}${anchored ? '$' : ''}`).test(path);
 };
@@ -113,12 +116,12 @@ const decode = (text) =>
     .replaceAll('&amp;', '&');
 
 const tagValues = (xml, tag) =>
-  [...xml.matchAll(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`, 'g'))].map(
-    ([, value]) => decode(value.trim())
-  );
+  [
+    ...xml.matchAll(new RegExp(String.raw`<${tag}>([\s\S]*?)</${tag}>`, 'g'))
+  ].map(([, value]) => decode(value.trim()));
 
 const attribute = (tag, name) =>
-  decode(new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1] ?? '');
+  decode(new RegExp(String.raw`\s${name}="([^"]*)"`).exec(tag)?.[1] ?? '');
 
 const pathOf = (url) => {
   try {
