@@ -1,0 +1,238 @@
+// `pnpm lighthouse`: guards Accessibility, Best Practices and SEO on the
+// public pages, and checks robots.txt and the sitemap. See USAGE below.
+import { mkdir, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { parseArgs } from 'node:util';
+import { checkCrawlFiles } from './crawl.mjs';
+import { fetchRaw } from './fetch-raw.mjs';
+import { startLocalSite } from './local-site.mjs';
+import { REPORTS_DIR } from './paths.mjs';
+import { CATEGORIES, printReport } from './report.mjs';
+import { killChromes, runPool } from './run-pool.mjs';
+
+const ADDRESSES = [
+  '/',
+  '/login',
+  '/legal-notice',
+  '/privacy',
+  '/terms',
+  '/es',
+  '/es/login',
+  '/es/aviso-legal',
+  '/es/privacidad',
+  '/es/terminos'
+];
+
+// the light theme gets the three categories, the dark one Accessibility
+const THEMES = { light: CATEGORIES, dark: ['accessibility'] };
+
+const USAGE = `Usage: pnpm lighthouse [options]
+
+Builds the app for production, serves it as Cloudflare does and runs
+Lighthouse with its default mobile settings on the ${ADDRESSES.length} public addresses:
+one run in the light theme for Accessibility, Best Practices and SEO, and
+one in the dark theme for Accessibility, over up to 4 headless Chromes. Every
+run must score 100. It also checks robots.txt and the sitemap.
+
+Options:
+  --only <addresses>  only these addresses, comma-separated: --only /,/es
+  --url <url>         measure another server, such as https://skuz.link, with no build
+  --help              show this help`;
+
+class UsageError extends Error {}
+
+const parseUrl = (value) => {
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new UsageError('--url needs a URL, such as https://skuz.link');
+  }
+  if (
+    !['http:', 'https:'].includes(url.protocol) ||
+    url.href !== `${url.origin}/`
+  )
+    throw new UsageError(
+      '--url takes a server address with no path, such as https://skuz.link'
+    );
+  return url.origin;
+};
+
+const parseOnly = (only) => {
+  const addresses = only
+    .split(',')
+    .map((address) => address.trim())
+    .filter(Boolean);
+  const unknown = addresses.filter((address) => !ADDRESSES.includes(address));
+  if (unknown.length || !addresses.length)
+    throw new UsageError(
+      `--only takes some of the public addresses: ${ADDRESSES.join(', ')}`
+    );
+  return ADDRESSES.filter((address) => addresses.includes(address));
+};
+
+const parseOptions = (argv) => {
+  const { values } = parseArgs({
+    // `pnpm lighthouse -- --only /` passes the separator on
+    args: argv[0] === '--' ? argv.slice(1) : argv,
+    options: {
+      only: { type: 'string' },
+      url: { type: 'string' },
+      help: { type: 'boolean', default: false }
+    }
+  });
+  return {
+    help: values.help,
+    addresses: values.only === undefined ? ADDRESSES : parseOnly(values.only),
+    url: values.url === undefined ? undefined : parseUrl(values.url)
+  };
+};
+
+// Lighthouse audits neither an error page nor a redirect's target as the
+// page asked for. Sent with the encodings Chrome accepts, so it gets what
+// Lighthouse gets
+const checkAddresses = async (origin, addresses, log) => {
+  const problems = [];
+  let landing;
+  for (const address of addresses) {
+    const response = await fetchRaw(new URL(address, origin).href, {
+      headers: {
+        'accept-encoding': 'gzip, deflate, br, zstd',
+        'accept-language': 'en-US'
+      }
+    });
+    landing ??= { address, ...response };
+    if (response.status >= 300 && response.status < 400)
+      problems.push(`${address} redirects to ${response.location}`);
+    else if (response.status !== 200)
+      problems.push(`${address} answers ${response.status}`);
+    else if (!response.encoding)
+      problems.push(`${address} arrives uncompressed`);
+  }
+  if (problems.length)
+    throw new Error(
+      `Lighthouse can't measure these addresses as they are served: ${problems.join('; ')}.`
+    );
+
+  log(
+    `All ${addresses.length} addresses answer 200, compressed. The HTML of ${landing.address} arrives at ${(landing.bytes / 1000).toFixed(1)} KB (${landing.encoding}).`
+  );
+};
+
+const reportName = ({ address, theme }) =>
+  `${address === '/' ? 'landing' : address.slice(1).replaceAll('/', '-')}-${theme}.html`;
+
+const describeScores = (run) =>
+  run.error
+    ? `couldn't measure: ${run.error}`
+    : run.categories
+        .map((category) => `${category} ${run.scores[category]}`)
+        .join(' · ');
+
+const measureAll = async ({ origin, addresses, log, signal }) => {
+  const jobs = Object.entries(THEMES).flatMap(([theme, categories]) =>
+    addresses.map((address) => ({ address, theme, categories }))
+  );
+
+  let done = 0;
+  const width = String(jobs.length).length;
+  const measure = async (job, runOnce) => {
+    const run = () =>
+      runOnce({
+        url: new URL(job.address, origin).href,
+        categories: job.categories,
+        reportPath: join(REPORTS_DIR, reportName(job))
+      });
+    let result = await run();
+    // stopped: the run was cut off, not measured
+    if (signal.aborted) return;
+    // a run that fails to measure is more often Chrome than the page
+    if (result.error && !signal.aborted) {
+      log(`${job.address} (${job.theme}): ${result.error}, trying once more`);
+      result = await run();
+    }
+    Object.assign(job, result);
+    done += 1;
+    log(
+      `[${String(done).padStart(width)}/${jobs.length}] ${job.address} (${job.theme}): ${describeScores(job)}`
+    );
+  };
+
+  const chromes = await runPool(jobs, { measure, signal });
+  log(`Ran ${jobs.length} runs over ${chromes} Chromes.`);
+  signal.throwIfAborted();
+  return jobs;
+};
+
+// the site being measured, stopped on the way out
+let site;
+
+const main = async (signal) => {
+  const options = parseOptions(process.argv.slice(2));
+  if (options.help) {
+    console.log(USAGE);
+    return 0;
+  }
+  const log = (line) => console.log(line);
+  const started = performance.now();
+
+  site = options.url
+    ? { origin: options.url, stop: async () => {}, kill: () => {} }
+    : await startLocalSite({ log, signal });
+  try {
+    await checkAddresses(site.origin, options.addresses, log);
+
+    await rm(REPORTS_DIR, { recursive: true, force: true });
+    await mkdir(REPORTS_DIR, { recursive: true });
+    log(
+      `Running Lighthouse on ${options.addresses.length} addresses: the light theme for ${CATEGORIES.join(', ')}, the dark theme for accessibility.`
+    );
+    const runs = await measureAll({
+      ...options,
+      origin: site.origin,
+      log,
+      signal
+    });
+    const checks = await checkCrawlFiles(site.origin, ADDRESSES);
+
+    const failed = printReport({ runs, checks }, { log });
+    log(`Took ${Math.round((performance.now() - started) / 1000)} s.`);
+    return failed ? 1 : 0;
+  } finally {
+    await site.stop();
+  }
+};
+
+const controller = new AbortController();
+let stopping = false;
+const stopOn = (code) => () => {
+  // a second Ctrl+C doesn't wait for the cleanup
+  if (stopping) process.exit(code);
+  stopping = true;
+  process.exitCode = code;
+  controller.abort(new Error('Stopped'));
+};
+process.on('SIGINT', stopOn(130));
+process.on('SIGTERM', stopOn(143));
+// nothing it started outlives it, even when it crashes
+process.on('exit', () => {
+  killChromes();
+  site?.kill();
+});
+
+try {
+  const code = await main(controller.signal);
+  if (!controller.signal.aborted) process.exitCode = code;
+} catch (error) {
+  if (controller.signal.aborted) console.error('\nStopped.');
+  else {
+    if (
+      error instanceof UsageError ||
+      error.code?.startsWith?.('ERR_PARSE_ARGS')
+    )
+      console.error(`${error.message}\n\n${USAGE}`);
+    else
+      console.error(error.output ? `${error.message}\n${error.output}` : error);
+    process.exitCode = 2;
+  }
+}

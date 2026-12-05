@@ -1,0 +1,226 @@
+// The crawl checks: robots.txt and the sitemap, fetched from the server being
+// measured. Each check answers { name, pass, detail }.
+
+const PRIVATE = ['/links', '/es/links'];
+
+const ALTERNATES = ['en', 'es', 'x-default'];
+
+const get = async (url) => {
+  const response = await fetch(url, {
+    redirect: 'manual',
+    signal: AbortSignal.timeout(30_000)
+  });
+  return {
+    status: response.status,
+    type: response.headers.get('content-type') ?? '',
+    text: await response.text()
+  };
+};
+
+// The rules of the group for `*`, Allow and Disallow, as RFC 9309 reads them
+const parseRobots = (text) => {
+  const groups = [];
+  let group;
+  let lastWasAgent = false;
+  const sitemaps = [];
+
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.replace(/#.*/, '').trim();
+    const match = /^([\w-]+)\s*:\s*(.*)$/.exec(line);
+    if (!match) continue;
+    const [, field, value] = match;
+    const name = field.toLowerCase();
+
+    if (name === 'sitemap') sitemaps.push(value);
+    else if (name === 'user-agent') {
+      if (!lastWasAgent) groups.push((group = { agents: [], rules: [] }));
+      group.agents.push(value.toLowerCase());
+      lastWasAgent = true;
+      continue;
+    } else if ((name === 'allow' || name === 'disallow') && group)
+      group.rules.push({ allow: name === 'allow', path: value });
+    lastWasAgent = false;
+  }
+
+  const rules = groups
+    .filter((entry) => entry.agents.includes('*'))
+    .flatMap((entry) => entry.rules);
+  return { rules, sitemaps };
+};
+
+const ruleMatches = (rule, path) => {
+  if (!rule.path) return false;
+  const anchored = rule.path.endsWith('$');
+  const pattern = rule.path
+    .replace(/\$$/, '')
+    .split('*')
+    .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
+    .join('.*');
+  return new RegExp(`^${pattern}${anchored ? '$' : ''}`).test(path);
+};
+
+// the longest matching rule wins, and Allow wins a tie
+const isAllowed = (rules, path) => {
+  const winner = rules
+    .filter((rule) => ruleMatches(rule, path))
+    .sort(
+      (a, b) =>
+        b.path.length - a.path.length || Number(b.allow) - Number(a.allow)
+    )[0];
+  return winner?.allow ?? true;
+};
+
+const list = (items) => items.join(', ');
+
+const checkRobots = ({ rules, sitemaps }, addresses) => {
+  const blocked = addresses.filter((address) => !isAllowed(rules, address));
+  const open = PRIVATE.filter((path) => isAllowed(rules, path));
+  return [
+    {
+      name: `robots.txt allows the ${addresses.length} addresses`,
+      pass: !blocked.length,
+      detail: blocked.length ? `disallows ${list(blocked)}` : undefined
+    },
+    {
+      name: `robots.txt keeps ${list(PRIVATE)} out`,
+      pass: !open.length,
+      detail: open.length ? `allows ${list(open)}` : undefined
+    },
+    {
+      name: 'robots.txt lists the sitemap',
+      pass: sitemaps.length > 0,
+      detail: sitemaps.length ? list(sitemaps) : 'no Sitemap line'
+    }
+  ];
+};
+
+const decode = (text) =>
+  text
+    .replaceAll('&lt;', '<')
+    .replaceAll('&gt;', '>')
+    .replaceAll('&quot;', '"')
+    .replaceAll('&apos;', "'")
+    .replaceAll('&amp;', '&');
+
+const tagValues = (xml, tag) =>
+  [...xml.matchAll(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`, 'g'))].map(
+    ([, value]) => decode(value.trim())
+  );
+
+const attribute = (tag, name) =>
+  decode(new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1] ?? '');
+
+const pathOf = (url) => {
+  try {
+    return new URL(url).pathname;
+  } catch {
+    return url;
+  }
+};
+
+// the <url> entries, following a sitemap index to its sitemaps
+const readSitemap = async (url, origin, depth = 0) => {
+  // the sitemap names the production address; fetch its path from the
+  // server being measured
+  const { status, type, text } = await get(new URL(pathOf(url), origin));
+  if (status !== 200) throw new Error(`${pathOf(url)} answers ${status}`);
+  if (!/xml/i.test(type) || !/^\s*(?:<\?xml[^>]*\?>\s*)?</.test(text))
+    throw new Error(`${pathOf(url)} isn't XML (${type || 'no content type'})`);
+
+  if (/<sitemapindex[\s>]/.test(text) && depth === 0) {
+    const entries = await Promise.all(
+      tagValues(text, 'loc').map((loc) => readSitemap(loc, origin, 1))
+    );
+    return entries.flat();
+  }
+  if (!/<urlset[\s>]/.test(text))
+    throw new Error(`${pathOf(url)} has no <urlset>`);
+
+  return [...text.matchAll(/<url>([\s\S]*?)<\/url>/g)].map(([, entry]) => ({
+    path: pathOf(tagValues(entry, 'loc')[0] ?? ''),
+    alternates: Object.fromEntries(
+      [...entry.matchAll(/<xhtml:link\b[^>]*>/g)]
+        .filter(([tag]) => attribute(tag, 'rel') === 'alternate')
+        .map(([tag]) => [
+          attribute(tag, 'hreflang'),
+          pathOf(attribute(tag, 'href'))
+        ])
+    )
+  }));
+};
+
+const checkSitemap = (entries, addresses) => {
+  const paths = entries.map((entry) => entry.path);
+  const missing = addresses.filter((address) => !paths.includes(address));
+  const extra = paths.filter(
+    (path, index) => !addresses.includes(path) || paths.indexOf(path) !== index
+  );
+  const withoutAlternates = entries
+    .filter((entry) =>
+      ALTERNATES.some(
+        (language) => !addresses.includes(entry.alternates[language])
+      )
+    )
+    .map((entry) => entry.path);
+
+  return [
+    {
+      name: `The sitemap lists exactly the ${addresses.length} addresses`,
+      pass: !missing.length && !extra.length,
+      detail:
+        [
+          missing.length && `misses ${list(missing)}`,
+          extra.length && `also lists ${list(extra)}`
+        ]
+          .filter(Boolean)
+          .join('; ') || undefined
+    },
+    {
+      name: `Each lists its ${list(ALTERNATES)} alternates`,
+      pass: !withoutAlternates.length,
+      detail: withoutAlternates.length
+        ? `missing or off the list on ${list(withoutAlternates)}`
+        : undefined
+    }
+  ];
+};
+
+export async function checkCrawlFiles(origin, addresses) {
+  const robots = await get(new URL('/robots.txt', origin)).catch((error) => ({
+    error
+  }));
+  if (robots.error || robots.status !== 200)
+    return [
+      {
+        name: 'robots.txt is served',
+        pass: false,
+        detail: robots.error?.message ?? `answers ${robots.status}`
+      }
+    ];
+
+  const parsed = parseRobots(robots.text);
+  const checks = [
+    { name: 'robots.txt is served', pass: true },
+    ...checkRobots(parsed, addresses)
+  ];
+
+  const sitemap = parsed.sitemaps[0] ?? '/sitemap.xml';
+  try {
+    const entries = await readSitemap(sitemap, origin);
+    checks.push(
+      {
+        name: 'The sitemap is served as XML',
+        pass: true,
+        detail: pathOf(sitemap)
+      },
+      ...checkSitemap(entries, addresses)
+    );
+  } catch (error) {
+    checks.push({
+      name: 'The sitemap is served as XML',
+      pass: false,
+      detail: error.message
+    });
+  }
+  return checks;
+}
