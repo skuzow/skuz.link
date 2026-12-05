@@ -26,7 +26,7 @@ useHead({
 </script>
 
 <template>
-  <SharedFadeIn>
+  <div>
     <LandingHero />
     <LandingTour />
     <LandingFacts />
@@ -42,5 +42,5 @@ useHead({
     <LandingSteps />
     <LandingFaq />
     <LandingClose />
-  </SharedFadeIn>
+  </div>
 </template>
