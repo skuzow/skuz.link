@@ -10,6 +10,10 @@ interface SeoMeta {
   image?: string | null;
 }
 
+// URL gives the landing its trailing slash: https://skuz.link/
+const normalizeAddress = (address: unknown) =>
+  address ? new URL(String(address)).href : undefined;
+
 const seoMeta = ({ title, wholeTitle, description, image }: SeoMeta = {}) => {
   // i18n's base URL is the site URL, so the canonical, og:url and hreflang
   // addresses name https://skuz.link whatever address the request came to.
@@ -17,18 +21,17 @@ const seoMeta = ({ title, wholeTitle, description, image }: SeoMeta = {}) => {
   const localeHead = useLocaleHead({ dir: false, lang: false, seo: true });
 
   useHead({
-    // URL gives the landing its trailing slash: https://skuz.link/
     link: () =>
       localeHead.value.link.map((link) => ({
         ...link,
-        href: link.href && new URL(link.href).href
+        href: normalizeAddress(link.href)
       })),
     meta: () =>
       localeHead.value.meta
         .filter(({ property }) => property === 'og:url')
         .map((meta) => ({
           ...meta,
-          content: meta.content && new URL(String(meta.content)).href
+          content: normalizeAddress(meta.content)
         }))
   });
 
