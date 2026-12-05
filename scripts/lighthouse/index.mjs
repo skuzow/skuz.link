@@ -11,18 +11,16 @@ import { REPORTS_DIR } from './paths.mjs';
 import { CATEGORIES, printPerformanceReport, printReport } from './report.mjs';
 import { killChromes, runPool } from './run-pool.mjs';
 
-const ADDRESSES = [
-  '/',
-  '/login',
-  '/legal-notice',
-  '/privacy',
-  '/terms',
-  '/es',
-  '/es/login',
-  '/es/aviso-legal',
-  '/es/privacidad',
-  '/es/terminos'
+// each public page as its English and its Spanish address
+const PAGES = [
+  { en: '/', es: '/es' },
+  { en: '/login', es: '/es/login' },
+  { en: '/legal-notice', es: '/es/aviso-legal' },
+  { en: '/privacy', es: '/es/privacidad' },
+  { en: '/terms', es: '/es/terminos' }
 ];
+
+const ADDRESSES = [...PAGES.map(({ en }) => en), ...PAGES.map(({ es }) => es)];
 
 // the light theme gets the three categories, the dark one Accessibility
 const THEMES = { light: CATEGORIES, dark: ['accessibility'] };
@@ -196,8 +194,10 @@ const measurePerformance = async ({ origin, addresses, log, signal }) => {
         break;
       }
       job.runs.push(result);
+      // a first run at 100 passes alone; a miss gets all its reruns, so the
+      // median is of 3
       const passed = result.scores.performance === 100;
-      if (passed || attempt > PERFORMANCE_RETRIES) break;
+      if ((attempt === 1 && passed) || attempt > PERFORMANCE_RETRIES) break;
       if (attempt === 1)
         log(
           `${job.address} (${job.formFactor}): performance ${result.scores.performance}, ${PERFORMANCE_RETRIES} more runs`
@@ -298,7 +298,7 @@ const main = async (signal) => {
       log,
       signal
     });
-    const checks = await checkCrawlFiles(site.origin, ADDRESSES);
+    const checks = await checkCrawlFiles(site.origin, PAGES);
 
     const failed = printReport({ runs, checks }, { log });
     log(`Took ${Math.round((performance.now() - started) / 1000)} s.`);

@@ -59,42 +59,59 @@ export function killChromes() {
   chromes.clear();
 }
 
+// A Lighthouse process that answers one job at a time. A job that runs out of
+// time can't be cancelled inside Lighthouse, so its process is killed and the
+// next job starts a fresh one; a late answer can't overlap a later run
 const startRunner = () => {
-  const child = fork(WORKER, [], {
-    stdio: ['ignore', 'inherit', 'inherit', 'ipc']
-  });
-  const pending = new Map();
-  let nextId = 0;
-  let exited = false;
+  let child;
+  let current;
+  let stopped = false;
 
-  child.on('message', ({ id, ...answer }) => {
-    pending.get(id)?.(answer);
-    pending.delete(id);
-  });
-  child.once('exit', () => {
-    exited = true;
-    for (const resolve of pending.values())
-      resolve({ error: 'the Lighthouse process stopped' });
-    pending.clear();
-  });
+  const spawn = () => {
+    const worker = fork(WORKER, [], {
+      stdio: ['ignore', 'inherit', 'inherit', 'ipc']
+    });
+    // a killed process's late answer or exit is no longer this runner's
+    worker.on('message', (answer) => {
+      if (worker === child) current?.(answer);
+    });
+    worker.once('exit', () => {
+      if (worker !== child) return;
+      child = undefined;
+      current?.({ error: 'the Lighthouse process stopped' });
+    });
+    return worker;
+  };
+
+  const kill = (signal) => {
+    const running = child;
+    child = undefined;
+    running?.kill(signal);
+  };
 
   return {
     measure: (job) =>
       new Promise((resolve) => {
-        if (exited) return resolve({ error: 'the Lighthouse process stopped' });
-        const id = nextId++;
-        const timer = setTimeout(() => {
-          pending.delete(id);
-          resolve({ error: `no result within ${RUN_TIMEOUT / 1000} s` });
-        }, RUN_TIMEOUT);
-        pending.set(id, (answer) => {
+        if (stopped)
+          return resolve({ error: 'the Lighthouse process stopped' });
+        child ??= spawn();
+        let timer;
+        const finish = (answer) => {
           clearTimeout(timer);
+          current = undefined;
           resolve(answer);
-        });
-        child.send({ id, ...job });
+        };
+        timer = setTimeout(() => {
+          kill('SIGKILL');
+          finish({ error: `no result within ${RUN_TIMEOUT / 1000} s` });
+        }, RUN_TIMEOUT);
+        current = finish;
+        child.send(job);
       }),
     stop: () => {
-      if (!exited) child.kill('SIGTERM');
+      stopped = true;
+      kill('SIGTERM');
+      current?.({ error: 'the Lighthouse process stopped' });
     }
   };
 };

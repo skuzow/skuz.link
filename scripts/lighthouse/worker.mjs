@@ -216,7 +216,7 @@ process.on('message', async (job) => {
   } catch (error) {
     answer = { error: error.message };
   }
-  process.send({ id: job.id, ...answer });
+  process.send(answer);
 });
 
 // the parent stops it with SIGTERM; a terminal's Ctrl+C reaches it too, and

@@ -162,18 +162,32 @@ const readSitemap = async (url, origin, sitemaps, depth = 0) => {
   }));
 };
 
-const checkSitemap = (entries, sitemaps, addresses) => {
+// the address each alternate of a page should name; x-default is English
+const expectedAlternates = (page) => ({
+  en: page.en,
+  es: page.es,
+  'x-default': page.en
+});
+
+const checkSitemap = (entries, sitemaps, pages) => {
+  const addresses = pages.flatMap(({ en, es }) => [en, es]);
   const paths = entries.map((entry) => pathOf(entry.loc));
   const missing = addresses.filter((address) => !paths.includes(address));
   const extra = paths.filter(
     (path, index) => !addresses.includes(path) || paths.indexOf(path) !== index
   );
   const withoutAlternates = entries
-    .filter((entry) =>
-      ALTERNATES.some(
-        (language) => !addresses.includes(pathOf(entry.alternates[language]))
-      )
-    )
+    .filter((entry) => {
+      const path = pathOf(entry.loc);
+      const page = pages.find(({ en, es }) => en === path || es === path);
+      // an address outside the list fails the check above
+      if (!page) return false;
+      const expected = expectedAlternates(page);
+      return ALTERNATES.some(
+        (language) =>
+          pathOf(entry.alternates[language] ?? '') !== expected[language]
+      );
+    })
     .map((entry) => pathOf(entry.loc));
   const offSite = [
     ...sitemaps,
@@ -196,10 +210,10 @@ const checkSitemap = (entries, sitemaps, addresses) => {
           .join('; ') || undefined
     },
     {
-      name: `Each lists its ${list(ALTERNATES)} alternates`,
+      name: `Each lists its own ${list(ALTERNATES)} alternates`,
       pass: !withoutAlternates.length,
       detail: withoutAlternates.length
-        ? `missing or off the list on ${list(withoutAlternates)}`
+        ? `missing or naming another page on ${list(withoutAlternates)}`
         : undefined
     },
     {
@@ -212,7 +226,9 @@ const checkSitemap = (entries, sitemaps, addresses) => {
   ];
 };
 
-export async function checkCrawlFiles(origin, addresses) {
+// `pages` are { en, es }: each public page's English and Spanish address
+export async function checkCrawlFiles(origin, pages) {
+  const addresses = pages.flatMap(({ en, es }) => [en, es]);
   const robots = await get(new URL('/robots.txt', origin)).catch((error) => ({
     error
   }));
@@ -241,7 +257,7 @@ export async function checkCrawlFiles(origin, addresses) {
         pass: true,
         detail: pathOf(sitemap)
       },
-      ...checkSitemap(entries, sitemaps, addresses)
+      ...checkSitemap(entries, sitemaps, pages)
     );
   } catch (error) {
     checks.push({
