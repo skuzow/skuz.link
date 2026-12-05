@@ -4,7 +4,7 @@ import { SITE_NAME, SITE_URL } from '#layers/base/app/constants/site.constant';
 const { t: $t } = useI18n();
 
 seoMeta({
-  wholeTitle: $t('landing.title'),
+  fullTitle: $t('landing.title'),
   description: $t('landing.subline')
 });
 

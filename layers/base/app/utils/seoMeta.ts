@@ -4,8 +4,8 @@ import { SITE_NAME, SITE_URL } from '#layers/base/app/constants/site.constant';
 interface SeoMeta {
   // a getter follows a title that changes once the page has opened
   title?: MaybeRefOrGetter<string | undefined>;
-  // the whole title, in place of "<title> - skuz.link"
-  wholeTitle?: string;
+  // the whole title, in place of "<title> - skuz.link" with its suffix
+  fullTitle?: string;
   description?: string;
   image?: string | null;
 }
@@ -14,7 +14,7 @@ interface SeoMeta {
 const normalizeAddress = (address: unknown) =>
   address ? new URL(String(address)).href : undefined;
 
-const seoMeta = ({ title, wholeTitle, description, image }: SeoMeta = {}) => {
+const seoMeta = ({ title, fullTitle, description, image }: SeoMeta = {}) => {
   // i18n's base URL is the site URL, so the canonical, og:url and hreflang
   // addresses name https://skuz.link whatever address the request came to.
   // The layout names og:locale and its alternate, with their region
@@ -35,8 +35,8 @@ const seoMeta = ({ title, wholeTitle, description, image }: SeoMeta = {}) => {
         }))
   });
 
-  const fullTitle = computed(() => {
-    if (wholeTitle) return wholeTitle;
+  const headTitle = computed(() => {
+    if (fullTitle) return fullTitle;
 
     const value = toValue(title);
 
@@ -53,18 +53,18 @@ const seoMeta = ({ title, wholeTitle, description, image }: SeoMeta = {}) => {
   if (!image) image = `${SITE_URL}/images/website.png`;
 
   useSeoMeta({
-    title: fullTitle,
+    title: headTitle,
     description: description,
 
-    twitterTitle: fullTitle,
+    twitterTitle: headTitle,
     twitterDescription: description,
     twitterImage: image,
-    twitterImageAlt: fullTitle,
+    twitterImageAlt: headTitle,
 
-    ogTitle: fullTitle,
+    ogTitle: headTitle,
     ogDescription: description,
     ogImage: image,
-    ogImageAlt: fullTitle,
+    ogImageAlt: headTitle,
     ogSiteName: SITE_NAME
   });
 };
