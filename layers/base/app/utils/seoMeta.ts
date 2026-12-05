@@ -1,4 +1,5 @@
 import type { MaybeRefOrGetter } from 'vue';
+import { SITE_NAME } from '#layers/base/app/constants/site.constant';
 
 interface SeoMeta {
   // a getter follows a title that changes once the page has opened
@@ -38,7 +39,7 @@ const seoMeta = ({ title, wholeTitle, description, image }: SeoMeta = {}) => {
 
     const value = toValue(title);
 
-    return value ? `${value} - skuz.link` : 'skuz.link';
+    return value ? `${value} - ${SITE_NAME}` : SITE_NAME;
   });
 
   if (!description) {
@@ -62,7 +63,7 @@ const seoMeta = ({ title, wholeTitle, description, image }: SeoMeta = {}) => {
     ogDescription: description,
     ogImage: image,
     ogImageAlt: fullTitle,
-    ogSiteName: 'skuz.link'
+    ogSiteName: SITE_NAME
   });
 };
 

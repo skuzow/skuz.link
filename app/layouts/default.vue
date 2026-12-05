@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { SITE_URL } from '#layers/base/app/constants/site.constant';
 import { cn } from '#layers/base/app/lib/utils';
 import { Theme, ThemeColor } from '@/constants/theme.constant';
 
@@ -10,7 +11,6 @@ const { locale, locales } = useI18n();
 const colorMode = useColorMode();
 const route = useRoute();
 const localePath = useLocalePath();
-const { url: siteUrl } = useSiteConfig();
 
 type LocaleCode = (typeof locales.value)[number]['code'];
 
@@ -68,7 +68,7 @@ useHead({
     // the address robots.txt gives, on https://skuz.link from every build
     {
       rel: 'sitemap',
-      href: `${siteUrl}/sitemap.xml`
+      href: `${SITE_URL}/sitemap.xml`
     }
   ]
 });
