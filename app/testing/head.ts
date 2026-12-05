@@ -20,3 +20,18 @@ export const hreflangLinks = () =>
   [...document.head.querySelectorAll('link[rel="alternate"][hreflang]')].map(
     (link) => [link.getAttribute('hreflang'), link.getAttribute('href')]
   );
+
+/** The content of every meta tag with this name, such as description. */
+export const namedContents = (name: string) =>
+  [...document.head.querySelectorAll(`meta[name="${name}"]`)].map((meta) =>
+    meta.getAttribute('content')
+  );
+
+/** Every inline JSON-LD block, parsed, and whether any loads a file. */
+export const jsonLdBlocks = () =>
+  [...document.head.querySelectorAll('script[type="application/ld+json"]')].map(
+    (script) => ({
+      src: script.getAttribute('src'),
+      data: JSON.parse(script.textContent ?? 'null') as unknown
+    })
+  );

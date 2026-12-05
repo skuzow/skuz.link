@@ -25,6 +25,7 @@
     }
   },
   "landing": {
+    "title": "skuz.link - URL shortener",
     "headline": {
       "first": "Shorten your links,",
       "second": "amplify your reach."
