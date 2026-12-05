@@ -1,5 +1,6 @@
 // `pnpm lighthouse`: guards Accessibility, Best Practices and SEO on the
-// public pages, and checks robots.txt and the sitemap. See USAGE below.
+// public pages, and checks robots.txt and the sitemap. `--performance`
+// measures Performance instead. See USAGE below.
 import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -7,7 +8,7 @@ import { checkCrawlFiles } from './crawl.mjs';
 import { fetchRaw } from './fetch-raw.mjs';
 import { startLocalSite } from './local-site.mjs';
 import { REPORTS_DIR } from './paths.mjs';
-import { CATEGORIES, printReport } from './report.mjs';
+import { CATEGORIES, printPerformanceReport, printReport } from './report.mjs';
 import { killChromes, runPool } from './run-pool.mjs';
 
 const ADDRESSES = [
@@ -26,6 +27,11 @@ const ADDRESSES = [
 // the light theme gets the three categories, the dark one Accessibility
 const THEMES = { light: CATEGORIES, dark: ['accessibility'] };
 
+const FORM_FACTORS = ['mobile', 'desktop'];
+
+// a Performance run below 100 gets this many more, and passes on the median
+const PERFORMANCE_RETRIES = 2;
+
 const USAGE = `Usage: pnpm lighthouse [options]
 
 Builds the app for production, serves it as Cloudflare does and runs
@@ -34,7 +40,13 @@ one run in the light theme for Accessibility, Best Practices and SEO, and
 one in the dark theme for Accessibility, over up to 4 headless Chromes. Every
 run must score 100. It also checks robots.txt and the sitemap.
 
+With --performance it measures Performance only, in the light theme: one run
+per address on mobile (Lighthouse's defaults) and one on desktop (its desktop
+preset), one at a time in one Chrome. A run below 100 gets ${PERFORMANCE_RETRIES} more, and
+the median of the 3 must be 100. CI doesn't run it.
+
 Options:
+  --performance       measure Performance instead of the guard's categories
   --only <addresses>  only these addresses, comma-separated: --only /,/es
   --url <url>         measure another server, such as https://skuz.link, with no build
   --help              show this help`;
@@ -78,11 +90,13 @@ const parseOptions = (argv) => {
     options: {
       only: { type: 'string' },
       url: { type: 'string' },
+      performance: { type: 'boolean', default: false },
       help: { type: 'boolean', default: false }
     }
   });
   return {
     help: values.help,
+    performance: values.performance,
     addresses: values.only === undefined ? ADDRESSES : parseOnly(values.only),
     url: values.url === undefined ? undefined : parseUrl(values.url)
   };
@@ -119,8 +133,8 @@ const checkAddresses = async (origin, addresses, log) => {
   );
 };
 
-const reportName = ({ address, theme }) =>
-  `${address === '/' ? 'landing' : address.slice(1).replaceAll('/', '-')}-${theme}.html`;
+const reportName = ({ address, theme, formFactor }, attempt) =>
+  `${address === '/' ? 'landing' : address.slice(1).replaceAll('/', '-')}-${formFactor ? `performance-${formFactor}-${attempt}` : theme}.html`;
 
 const describeScores = (run) =>
   run.error
@@ -128,6 +142,82 @@ const describeScores = (run) =>
     : run.categories
         .map((category) => `${category} ${run.scores[category]}`)
         .join(' · ');
+
+const median = (values) =>
+  [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
+
+const describePerformance = (job) => {
+  if (job.error) return `couldn't measure: ${job.error}`;
+  const scores = job.runs.map((run) => run.scores.performance);
+  return job.runs.length > 1
+    ? `performance ${scores.join(', ')}, median ${job.score}`
+    : `performance ${job.score}`;
+};
+
+// one Chrome, one run at a time, so no run slows another's timings
+const measurePerformance = async ({ origin, addresses, log, signal }) => {
+  const jobs = FORM_FACTORS.flatMap((formFactor) =>
+    addresses.map((address) => ({
+      address,
+      formFactor,
+      theme: 'light',
+      categories: ['performance']
+    }))
+  );
+
+  let done = 0;
+  const width = String(jobs.length).length;
+  const measure = async (job, runOnce) => {
+    const run = async (attempt) => {
+      const once = () =>
+        runOnce({
+          url: new URL(job.address, origin).href,
+          categories: job.categories,
+          formFactor: job.formFactor,
+          reportPath: join(REPORTS_DIR, reportName(job, attempt))
+        });
+      let result = await once();
+      // a run that fails to measure is more often Chrome than the page
+      if (result.error && !signal.aborted) {
+        log(
+          `${job.address} (${job.formFactor}): ${result.error}, trying once more`
+        );
+        result = await once();
+      }
+      return result;
+    };
+
+    job.runs = [];
+    for (let attempt = 1; ; attempt += 1) {
+      const result = await run(attempt);
+      if (signal.aborted) return;
+      if (result.error) {
+        job.error = result.error;
+        break;
+      }
+      job.runs.push(result);
+      const passed = result.scores.performance === 100;
+      if (passed || attempt > PERFORMANCE_RETRIES) break;
+      if (attempt === 1)
+        log(
+          `${job.address} (${job.formFactor}): performance ${result.scores.performance}, ${PERFORMANCE_RETRIES} more runs`
+        );
+    }
+    if (!job.error) {
+      job.score = median(job.runs.map((run) => run.scores.performance));
+      // the run whose score is the median stands for the address
+      job.median = job.runs.find((run) => run.scores.performance === job.score);
+    }
+    done += 1;
+    log(
+      `[${String(done).padStart(width)}/${jobs.length}] ${job.address} (${job.formFactor}): ${describePerformance(job)}`
+    );
+  };
+
+  await runPool(jobs, { measure, signal, maxChromes: 1 });
+  signal.throwIfAborted();
+  return jobs;
+};
 
 const measureAll = async ({ origin, addresses, log, signal }) => {
   const jobs = Object.entries(THEMES).flatMap(([theme, categories]) =>
@@ -184,6 +274,21 @@ const main = async (signal) => {
 
     await rm(REPORTS_DIR, { recursive: true, force: true });
     await mkdir(REPORTS_DIR, { recursive: true });
+    if (options.performance) {
+      log(
+        `Measuring Performance on ${options.addresses.length} addresses, on mobile and desktop, one run at a time.`
+      );
+      const jobs = await measurePerformance({
+        ...options,
+        origin: site.origin,
+        log,
+        signal
+      });
+      const failed = printPerformanceReport(jobs, { log });
+      log(`Took ${Math.round((performance.now() - started) / 1000)} s.`);
+      return failed ? 1 : 0;
+    }
+
     log(
       `Running Lighthouse on ${options.addresses.length} addresses: the light theme for ${CATEGORIES.join(', ')}, the dark theme for accessibility.`
     );

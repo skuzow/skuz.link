@@ -99,13 +99,17 @@ const startRunner = () => {
   };
 };
 
-// `jobs` are { theme, ... }; `measure(job, port, runner)` runs one
-export async function runPool(jobs, { measure, signal }) {
+// `jobs` are { theme, ... }; `measure(job, runOnce)` runs one. `maxChromes`
+// caps the Chromes, so 1 runs every job one at a time
+export async function runPool(
+  jobs,
+  { measure, signal, maxChromes = MAX_CHROMES }
+) {
   const queues = {
     light: jobs.filter((job) => job.theme === 'light'),
     dark: jobs.filter((job) => job.theme === 'dark')
   };
-  const count = Math.min(MAX_CHROMES, availableParallelism(), jobs.length);
+  const count = Math.min(maxChromes, availableParallelism(), jobs.length);
   // half the Chromes start on each theme; the lighter dark runs end first
   // and those Chromes move on to what's left of the light ones
   const themes = Array.from({ length: count }, (_, index) =>
