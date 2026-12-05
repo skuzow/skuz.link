@@ -1,5 +1,6 @@
 // Prints the result: one table of address × theme × category, the crawl
-// checks, then each failing audit with its elements.
+// checks, then each failing audit with its elements. `--performance` gets a
+// table of address × form factor, then what cost each miss its points.
 
 export const CATEGORIES = ['accessibility', 'best-practices', 'seo'];
 
@@ -141,6 +142,83 @@ export function printReport({ runs, checks }, { log }) {
     failed
       ? `\n✗ ${failedRuns} of ${runs.length} runs and ${failedChecks} of ${checks.length} crawl checks fail.`
       : `\n✓ All ${runs.length} runs score 100, and all ${checks.length} crawl checks pass.`
+  );
+  return failed > 0;
+}
+
+const formatMs = (value) =>
+  value === null || value === undefined ? '–' : `${Math.round(value)} ms`;
+
+const formatCls = (value) =>
+  value === null || value === undefined ? '–' : value.toFixed(3);
+
+const performanceTable = (jobs) =>
+  markdownTable(
+    [
+      ['Address', 'left'],
+      ['Device', 'left'],
+      ['Runs', 'right'],
+      ['Median', 'right'],
+      ['LCP', 'right'],
+      ['TBT', 'right'],
+      ['CLS', 'right']
+    ],
+    jobs.map((job) => {
+      if (job.error)
+        return [job.address, job.formFactor, 'error', '✗', '–', '–', '–'];
+      const { metrics } = job.median;
+      return [
+        job.address,
+        job.formFactor,
+        job.runs.map((run) => run.scores.performance).join(', '),
+        // a run at 100 needs no median
+        job.runs.length > 1
+          ? `${job.score}${job.score === 100 ? '' : ' ✗'}`
+          : '–',
+        formatMs(metrics.lcp),
+        formatMs(metrics.tbt),
+        formatCls(metrics.cls)
+      ];
+    })
+  );
+
+const performanceFailed = (job) => Boolean(job.error) || job.score !== 100;
+
+// `jobs` are { address, formFactor, runs, score, median } or { error }
+export function printPerformanceReport(jobs, { log }) {
+  log('');
+  log(performanceTable(jobs));
+  log('\nLCP, TBT and CLS are those of the median run.');
+
+  const missed = jobs.filter((job) => !job.error && job.score !== 100);
+  for (const job of missed) {
+    const { lcpElement, costs, domSize } = job.median;
+    log(`\n${job.address} (${job.formFactor}): Performance ${job.score}`);
+    log(`  LCP element: ${lcpElement ?? 'not found'}`);
+    if (domSize !== null) log(`  DOM size: ${domSize} elements`);
+    for (const cost of costs) log(`  - ${cost.title} (${cost.cost})`);
+  }
+
+  const errors = jobs.filter((job) => job.error);
+  if (errors.length) {
+    log('\nRuns that failed to measure\n');
+    for (const job of errors)
+      log(`- ${job.address} (${job.formFactor}): ${job.error}`);
+  }
+
+  const reports = jobs.flatMap((job) =>
+    (job.runs ?? []).flatMap((run) => (run.reportPath ? [run.reportPath] : []))
+  );
+  if (reports.length) {
+    log('\nReports of the runs below 100\n');
+    for (const report of reports) log(`- ${report}`);
+  }
+
+  const failed = jobs.filter(performanceFailed).length;
+  log(
+    failed
+      ? `\n✗ ${failed} of ${jobs.length} addresses and devices stay below 100.`
+      : `\n✓ All ${jobs.length} addresses and devices score 100 on Performance.`
   );
   return failed > 0;
 }

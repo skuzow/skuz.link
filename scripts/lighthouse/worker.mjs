@@ -5,6 +5,7 @@
 // below 100 is saved for a closer look.
 import { writeFile } from 'node:fs/promises';
 import lighthouse from 'lighthouse';
+import desktopConfig from 'lighthouse/core/config/desktop-config.js';
 
 // the modes Lighthouse marks as failed when the score is below 1
 const SCORED_MODES = new Set(['binary', 'numeric', 'metricSavings']);
@@ -67,14 +68,118 @@ const failingAudits = (lhr, categories) =>
     })
   );
 
-const measure = async ({ url, port, categories, reportPath }) => {
-  const result = await lighthouse(url, {
-    port,
-    output: 'html',
-    logLevel: 'error',
-    onlyCategories: categories,
-    disableFullPageScreenshot: true
+// the metrics `--performance` prints, as Lighthouse measured them
+const METRICS = {
+  lcp: 'largest-contentful-paint',
+  tbt: 'total-blocking-time',
+  cls: 'cumulative-layout-shift'
+};
+
+const MAX_COSTS = 6;
+
+const findNode = (details) => {
+  if (details?.type === 'node') return details;
+  for (const item of details?.items ?? []) {
+    const node = findNode(item);
+    if (node) return node;
+  }
+};
+
+const lcpElement = (lhr) => {
+  const node = findNode(lhr.audits['lcp-breakdown-insight']?.details);
+  return node && clean(node.snippet ?? node.selector ?? node.nodeLabel);
+};
+
+// what cost the Performance score: the metrics that lost points, by points
+// lost, then the insights Lighthouse says would save the most
+const performanceCosts = (lhr) => {
+  const refs = lhr.categories.performance.auditRefs;
+  const total = refs.reduce((sum, ref) => sum + ref.weight, 0);
+  const metrics = refs.flatMap((ref) => {
+    const audit = lhr.audits[ref.id];
+    if (!ref.weight || typeof audit?.score !== 'number' || audit.score >= 1)
+      return [];
+    const points = (ref.weight * (1 - audit.score) * 100) / total;
+    return [
+      {
+        title: `${audit.title}: ${audit.displayValue}`,
+        cost: `−${points.toFixed(1)} points`,
+        points
+      }
+    ];
   });
+  const insights = refs.flatMap((ref) => {
+    const audit = lhr.audits[ref.id];
+    if (ref.weight || typeof audit?.score !== 'number' || audit.score >= 1)
+      return [];
+    const savings = audit.metricSavings ?? {};
+    const ms = (savings.LCP ?? 0) + (savings.FCP ?? 0) + (savings.TBT ?? 0);
+    const cls = savings.CLS ?? 0;
+    if (!ms && !cls) return [];
+    const cost = [
+      ms && `saves ~${Math.round(ms)} ms`,
+      cls && `saves ${cls.toFixed(3)} CLS`
+    ]
+      .filter(Boolean)
+      .join(', ');
+    return [
+      {
+        title: `${audit.title}${audit.displayValue ? `: ${audit.displayValue}` : ''} (${ref.id})`,
+        cost,
+        ms: ms + cls * 10_000
+      }
+    ];
+  });
+  return [
+    ...metrics.sort((a, b) => b.points - a.points),
+    ...insights.sort((a, b) => b.ms - a.ms).slice(0, MAX_COSTS)
+  ].map(({ title, cost }) => ({ title, cost }));
+};
+
+const performanceDetails = (lhr) => ({
+  metrics: Object.fromEntries(
+    Object.entries(METRICS).map(([name, id]) => [
+      name,
+      lhr.audits[id]?.numericValue ?? null
+    ])
+  ),
+  lcpElement: lcpElement(lhr),
+  costs: performanceCosts(lhr),
+  // the number of elements in the page
+  domSize: lhr.audits['dom-size-insight']?.numericValue ?? null
+});
+
+const measure = async ({
+  url,
+  port,
+  categories,
+  reportPath,
+  formFactor = 'mobile'
+}) => {
+  const result = await lighthouse(
+    url,
+    {
+      port,
+      output: 'html',
+      logLevel: 'error',
+      onlyCategories: categories,
+      disableFullPageScreenshot: true,
+      // Lighthouse's own list keeps cookies and local storage, so a Chrome
+      // that ran `/es` before would see `/` redirect to `/es` by the locale
+      // cookie. Every run starts as a first visit
+      clearStorageTypes: [
+        'file_systems',
+        'shader_cache',
+        'service_workers',
+        'cache_storage',
+        'cookies',
+        'local_storage',
+        'indexeddb'
+      ]
+    },
+    // mobile is Lighthouse's default; desktop is its desktop preset
+    formFactor === 'desktop' ? desktopConfig : undefined
+  );
   const lhr = result?.lhr;
   if (!lhr) return { error: 'Lighthouse returned no result' };
   if (lhr.runtimeError)
@@ -97,7 +202,9 @@ const measure = async ({ url, port, categories, reportPath }) => {
   if (failed) await writeFile(reportPath, result.report);
   return {
     scores,
-    audits: failingAudits(lhr, categories),
+    ...(categories.includes('performance')
+      ? performanceDetails(lhr)
+      : { audits: failingAudits(lhr, categories) }),
     ...(failed && { reportPath })
   };
 };

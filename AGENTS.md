@@ -26,6 +26,10 @@ Read `docs/agents/testing.md` before writing a test or test helper, and when a s
 
 Read `docs/agents/design.md` before changing how anything looks, and when something visual fails once built.
 
+## Lighthouse
+
+Read `docs/agents/lighthouse.md` before changing a public page, and when the Lighthouse job fails.
+
 ## shadcn-vue
 
 Read `docs/agents/shadcn.md` before running the `shadcn-vue` CLI or changing a file in `layers/base/app/components/ui/`.
