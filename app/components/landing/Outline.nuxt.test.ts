@@ -3,7 +3,6 @@ import { setupLandingPage } from '@/testing/landing';
 
 const { mountLanding } = setupLandingPage();
 
-// the page's outline as a screen reader lists it, each heading on one line
 const outline = () =>
   [...document.body.querySelectorAll('main h1, main h2')].map((heading) => [
     heading.tagName.toLowerCase(),

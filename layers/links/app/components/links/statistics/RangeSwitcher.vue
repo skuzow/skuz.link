@@ -3,7 +3,6 @@ import type { ClickRange } from '#layers/links/shared/domain/click.type';
 import { CLICK_RANGES } from '#layers/links/shared/domain/click.constant';
 
 const { compact = false } = defineProps<{
-  // smaller, and only as wide as its labels from sm, for a narrow panel
   compact?: boolean;
 }>();
 
@@ -11,8 +10,6 @@ const range = defineModel<ClickRange>({ required: true });
 
 const { t } = useI18n();
 
-// a voice control user says what the chip shows, so its name starts with
-// the short label a phone shows, then holds the full range shown from sm
 const accessibleName = (option: ClickRange) => {
   const short = t(`links.statistics.range.short.${option}`);
   const full = t(`links.statistics.range.${option}`);
@@ -22,9 +19,6 @@ const accessibleName = (option: ClickRange) => {
 </script>
 
 <template>
-  <!-- the group wraps the list, so its items keep their list; it fills the
-       width below md, with 44px targets, and from md is only as wide as its
-       labels. Compact, for a narrow panel, it does so from sm, with 36px targets -->
   <div
     role="group"
     :aria-label="$t('links.statistics.range.label')"
@@ -56,7 +50,6 @@ const accessibleName = (option: ClickRange) => {
           ]"
           @click="range = option"
         >
-          <!-- the lit LED glows in dark only, like every LED -->
           <span
             aria-hidden="true"
             :class="[
@@ -66,7 +59,6 @@ const accessibleName = (option: ClickRange) => {
                 : 'text-border-strong shadow-none!'
             ]"
           />
-          <!-- a quarter of a phone's row can't hold "12 months" -->
           <span class="max-sm:hidden">
             {{ $t(`links.statistics.range.${option}`) }}
           </span>

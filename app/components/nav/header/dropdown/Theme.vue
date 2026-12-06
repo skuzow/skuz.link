@@ -16,7 +16,7 @@ const colorMode = useColorMode();
 
 <template>
   <UiDropdownMenu>
-    <!-- outside the Tooltip's root, or the menu anchors to the Tooltip's popper -->
+    <!-- why: outside the Tooltip's root, or the menu anchors to the Tooltip's popper -->
     <UiDropdownMenuTrigger as-child>
       <SharedIconButton
         :label="$t('nav.header.theme.button')"
@@ -25,7 +25,7 @@ const colorMode = useColorMode();
         <ClientOnly>
           <component :is="themeIcons[colorMode.preference as Theme]" />
 
-          <!-- the server can't know a stored System preference, only the applied theme -->
+          <!-- why: the server can't know a stored System preference, only the applied theme -->
           <template #fallback>
             <SunIcon class="dark:hidden" />
             <MoonIcon class="hidden dark:block" />

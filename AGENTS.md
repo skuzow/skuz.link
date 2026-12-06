@@ -14,6 +14,10 @@ Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-
 
 Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
 
+## Comments
+
+Read ADR-0008 in `docs/adr/` before writing code. Comments are banned: move what a comment would say into a name, a test, an ADR or the glossary. Only tool directives with a ` -- reason` and comments that start with `why:` pass `pnpm lint`.
+
 ## Layers
 
 Read ADR-0001 and ADR-0004 in `docs/adr/` before adding a file or an import. Code lives in the `base`, `auth` or `links` Nuxt layer, and root is the composition shell. Imports point `root → links → auth → base`, and `pnpm lint` fails on an import against that direction. Auto-imported components and composables cross layers without an import, so check those by hand.

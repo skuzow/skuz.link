@@ -1,6 +1,7 @@
 import { DOMWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setupFakeIntersectionObserver } from '@/testing/intersectionObserver';
+import { withPlainSpaces } from '@/testing/text';
 import {
   regionByHeading,
   regionName,
@@ -42,13 +43,11 @@ const panels = () => [...tour().querySelectorAll('[role="tabpanel"]')];
 
 const panel = (index: number) => panels()[index]!;
 
-// what a screen reader reads, piece by piece
 const texts = (element: Element) => {
   const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
   const pieces: string[] = [];
   while (walker.nextNode()) {
-    // ICU puts a narrow no-break space before PM
-    const text = walker.currentNode.textContent?.replace(/\s+/g, ' ').trim();
+    const text = withPlainSpaces(walker.currentNode.textContent ?? '').trim();
     if (text) pieces.push(text);
   }
 
@@ -71,7 +70,6 @@ const tour = () => regionByHeading(LOCALES[mountedLocale].headline[0]!);
 
 const selectedName = () => tabNames([selectedTab()!])[0];
 
-// the Tour's one Button that isn't a tab
 const pauseButton = () =>
   [...tour().querySelectorAll('button')].find(
     (button) => button.getAttribute('role') !== 'tab'
@@ -79,7 +77,6 @@ const pauseButton = () =>
 
 const click = (element: Element) => new DOMWrapper(element).trigger('click');
 
-// fakes the Tour's clock: its ticker and the time it measures
 const setupTourClock = () => {
   beforeEach(() => {
     vi.useFakeTimers({
@@ -352,7 +349,6 @@ describe('LandingTour Watch', () => {
 
     const map = panel(2).querySelector('[role="img"]');
     expect(map?.getAttribute('aria-label')).toBe(name);
-    // the eight countries of the 13 Clicks are lit
     expect(map?.querySelectorAll('[data-step]')).toHaveLength(8);
   });
 
@@ -417,7 +413,6 @@ describe('LandingTour at rest', () => {
         )
       ).toHaveLength(0);
     }
-    // the tabs and Pause are the Tour's only Buttons, and it has no text box
     expect(tour().querySelectorAll('button')).toHaveLength(4);
     expect(tour().querySelectorAll('[role="tab"]')).toHaveLength(3);
     expect(
@@ -504,7 +499,6 @@ describe('LandingTour playing', () => {
       expect(pauseButton()?.textContent?.trim()).toBe(pause);
       await click(pauseButton()!);
       expect(pauseButton()?.textContent?.trim()).toBe(play);
-      // its label says what it will do, so it has no pressed state
       expect(pauseButton()?.hasAttribute('aria-pressed')).toBe(false);
 
       await advance(20_000);
@@ -520,7 +514,6 @@ describe('LandingTour playing', () => {
     }
   );
 
-  // Share's card, from its first frame to its finished one
   const shareShows = (text: string) => texts(panel(1)).includes(text);
 
   const shareClicks = () => {

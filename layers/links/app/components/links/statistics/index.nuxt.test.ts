@@ -21,17 +21,17 @@ import {
   makeClick,
   makeClicksPage,
   makeLink,
-  makeStatistics
+  makeStatistics,
+  sameDayInEveryTimeZone
 } from '#layers/links/app/testing/fixtures';
-// beside the component, because Nuxt would route a test file in pages/
 import StatisticsPage from '#layers/links/app/pages/links/[id].vue';
+import { unmountAndClearBody } from '#layers/base/app/testing/teardown';
 
 vi.mock('vue-sonner', async (importOriginal) => ({
   ...(await importOriginal<typeof import('vue-sonner')>()),
   toast: { success: vi.fn(), error: vi.fn() }
 }));
 
-// each route may answer at once, or hold its answer open with a promise
 type Route<T> = Mock<(event: H3Event) => T | Promise<T>>;
 
 const getLink: Route<Link> = vi.fn(() =>
@@ -44,7 +44,6 @@ const getLink: Route<Link> = vi.fn(() =>
 const getClicks: Route<ClicksPage> = vi.fn(() => makeClicksPage());
 const getStatistics: Route<LinkStatistics> = vi.fn(() => makeStatistics());
 
-// the Links list, which the Links page holds when Statistics opens from it
 const LINKS = [
   makeLink({
     id: 'link-1',
@@ -64,15 +63,18 @@ registerEndpoint('/api/links/link-1/statistics', {
   handler: getStatistics
 });
 
-// the range each call to a route asked for
 const rangesAsked = (route: typeof getClicks | typeof getStatistics) =>
   route.mock.calls.map(([event]) => getQuery(event).range);
 
-// whether each call to a route asked for Bots
 const botsAsked = (route: typeof getClicks | typeof getStatistics) =>
   route.mock.calls.map(([event]) => getQuery(event).bots);
 
-// holds a route's next answer open, for the test to give or fail later
+// why: $fetch retries a failed GET once, so a failing route throws on every call
+const failEveryTime = <T>(route: Route<T>) =>
+  route.mockImplementation(() => {
+    throw createError({ statusCode: 500 });
+  });
+
 const hold = <T>(route: Route<T>) => {
   const answer = Promise.withResolvers<T>();
   route.mockImplementationOnce(() => answer.promise);
@@ -80,14 +82,12 @@ const hold = <T>(route: Route<T>) => {
   return answer;
 };
 
-// the answers of all three routes, held open
 const holdAll = () => ({
   link: hold(getLink),
   statistics: hold(getStatistics),
   clicks: hold(getClicks)
 });
 
-// the next figures and Clicks, held open
 const holdFiguresAndClicks = () => ({
   statistics: hold(getStatistics),
   clicks: hold(getClicks)
@@ -96,8 +96,6 @@ const holdFiguresAndClicks = () => ({
 let mounted: Awaited<ReturnType<typeof mountSuspended>> | undefined;
 let linksPage: Awaited<ReturnType<typeof mountSuspended>> | undefined;
 
-// as the Links page does, so the app holds the Links list when Statistics
-// opens from it
 const holdLinksList = async () => {
   linksPage = await mountSuspended(
     defineComponent({
@@ -110,7 +108,6 @@ const holdLinksList = async () => {
   );
 };
 
-// the page as it opens, whether or not the routes have answered
 const openPage = async (
   route = '/links/link-1',
   stubs: Record<string, boolean> = {}
@@ -125,8 +122,7 @@ const openPage = async (
   return mounted;
 };
 
-// until the first load has landed and no part of the page is busy. Checked
-// with no interval, so a faked interval doesn't move on while it waits
+// why: with interval 0, vi.waitFor doesn't advance faked time between checks
 const untilLanded = async () => {
   await vi.waitFor(
     () => expect(document.body.querySelector('[aria-busy="true"]')).toBeNull(),
@@ -135,7 +131,6 @@ const untilLanded = async () => {
   await flushPromises();
 };
 
-// the page once its first load has landed
 const mountPage = async (route?: string) => {
   const wrapper = await openPage(route);
   await untilLanded();
@@ -143,8 +138,6 @@ const mountPage = async (route?: string) => {
   return wrapper;
 };
 
-// in the app, a fatal error swaps the page for the ErrorPage; a mounted page
-// would go on to render without its data, so its content is stubbed
 const mountFailingPage = async () => {
   await openPage('/links/link-1', { LinksStatistics: true });
   await vi.waitFor(() => expect(useError().value).toBeDefined());
@@ -157,7 +150,6 @@ const headers = () =>
 
 const rows = () => [...document.body.querySelectorAll('tbody tr')];
 
-// the Client cell's words, with the Bot badge as its own word
 const clients = () =>
   rows().map((row) =>
     [...(row.lastElementChild?.querySelectorAll('*') ?? [])]
@@ -166,13 +158,10 @@ const clients = () =>
       .join(' ')
   );
 
-// the Where cell's text, the second of each row
 const cities = () => rows().map((row) => row.children[1]?.textContent?.trim());
 
-// the From cell's text, the third of each row
 const froms = () => rows().map((row) => row.children[2]?.textContent?.trim());
 
-// each figure as its key and its value
 const figures = () =>
   [...document.body.querySelectorAll('dl > div')].map((figure) => [
     figure.querySelector('dt')?.textContent?.trim(),
@@ -181,7 +170,6 @@ const figures = () =>
 
 const map = () => document.body.querySelector('svg[role="img"]');
 
-// the texts in the strip of the panel that holds the map
 const mapStrip = () =>
   [
     ...([...document.body.querySelectorAll('h2')].find(
@@ -189,7 +177,6 @@ const mapStrip = () =>
     )?.parentElement?.children ?? [])
   ].map((element) => element.textContent?.trim());
 
-// moves the pointer onto a country's dots
 const point = async (country: string) => {
   map()
     ?.querySelector(`[data-country="${country}"]`)
@@ -200,10 +187,8 @@ const point = async (country: string) => {
 const tooltip = () =>
   document.body.querySelector('[role="tooltip"]')?.textContent?.trim();
 
-// "Countries, most Clicks first", in either language
 const countryList = () => document.body.querySelector('ol[aria-label]');
 
-// each row's words: code, name and Clicks
 const countryRows = () =>
   [...(countryList()?.querySelectorAll('button') ?? [])].map((button) =>
     [...button.children]
@@ -222,7 +207,6 @@ const legend = () =>
     (step) => step.textContent?.trim()
   );
 
-// by accessible name, which stays whole when phones show the short label
 const rangeButton = (name: string) =>
   document.body.querySelector<HTMLButtonElement>(
     `[role="group"] button[aria-label="${name}"]`
@@ -233,12 +217,8 @@ const pressedRanges = () =>
     .filter((button) => button.getAttribute('aria-pressed') === 'true')
     .map((button) => button.getAttribute('aria-label'));
 
-// the address follows a filter only after its Clicks land, so every
-// change of address the page starts is kept, for a test to wait on
 let addressChanges: Promise<unknown>[] = [];
 
-// until the figures and the Clicks of the new range have landed, or failed,
-// and the address has followed
 const chooseRange = async (name: string) => {
   rangeButton(name)?.click();
   await nextTick();
@@ -254,8 +234,6 @@ const botsToggle = () =>
     (button) => button.textContent?.trim() === 'Show bots'
   );
 
-// until the figures and the Clicks with or without Bots have landed, or
-// failed, and the address has followed
 const toggleBots = async () => {
   botsToggle()?.click();
   await nextTick();
@@ -271,7 +249,6 @@ const loadMoreButton = () =>
     (button) => button.textContent?.trim() === 'Load more'
   );
 
-// until the next page has landed, or failed
 const loadMore = async () => {
   loadMoreButton()?.click();
   await nextTick();
@@ -281,7 +258,6 @@ const loadMore = async () => {
   await flushPromises();
 };
 
-// the cursor each call to the Click list sent
 const cursorsAsked = () =>
   getClicks.mock.calls.map(([event]) => getQuery(event).cursor);
 
@@ -294,14 +270,12 @@ const backLink = () =>
 
 beforeEach(() => {
   vi.clearAllMocks();
-  // midday, so the dates hold in whatever time zone the tests run
   vi.useFakeTimers({
     toFake: ['Date'],
-    now: new Date('2026-11-23T12:00:00.000Z')
+    now: sameDayInEveryTimeZone('2026-11-23')
   });
   clearNuxtData();
   useState('auth:session').value = { token: 'session-token' };
-  // drops an answer a test held and never asked for
   getLink.mockReset();
   getClicks.mockReset().mockReturnValue(makeClicksPage());
   getStatistics.mockReset().mockReturnValue(makeStatistics());
@@ -318,15 +292,12 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.mocked(useRouter().replace).mockRestore();
-  // unmount before clearing the body, or Vue patches the cleared body
-  mounted?.unmount();
+  unmountAndClearBody(mounted, linksPage);
   mounted = undefined;
-  linksPage?.unmount();
   linksPage = undefined;
   vi.useRealTimers();
   clearError();
   useState('auth:session').value = null;
-  document.body.innerHTML = '';
 });
 
 describe('Statistics page', () => {
@@ -342,7 +313,6 @@ describe('Statistics page', () => {
   it("carries the Slug mark's hue on the whole page", async () => {
     await mountPage();
 
-    // the page holds the way back, so the hue reaches everything under it
     const page = backLink()?.parentElement;
 
     expect(page?.classList).toContain('link-hue');
@@ -362,7 +332,6 @@ describe('Statistics page', () => {
 
     const clickList = () => document.body.querySelector('table');
 
-    // the page holds the way back, so the hue reaches everything under it
     const page = () => backLink()?.parentElement;
 
     const repo = () =>
@@ -409,7 +378,6 @@ describe('Statistics page', () => {
         expect(document.title).toBe('Statistics for skuz.link/repo - skuz.link')
       );
 
-      // the fetched Link takes the held one's place
       link.resolve(
         makeLink({
           id: 'link-1',
@@ -494,7 +462,6 @@ describe('Statistics page', () => {
       );
       expect(rows()).toHaveLength(1);
       expect(rows()[0]?.textContent).toContain('Madrid');
-      // the count waits for the figures, so it never reads a wrong total
       expect(wrapper.text()).not.toMatch(/\d+ of \d+/);
       expect(readout()?.getAttribute('aria-busy')).toBe('true');
       expect(countryList()?.getAttribute('aria-busy')).toBe('true');
@@ -538,19 +505,16 @@ describe('Statistics page', () => {
     });
 
     describe('a range or Show bots change', () => {
-      // the figures and the Clicks of the first load, 30 days without Bots
       const thirtyDays = () => ({
         statistics: makeStatistics({ rangeClicks: 30 }),
         clicks: makeClicksPage([makeClick({ id: 1, city: 'Madrid' })])
       });
 
-      // and those of the change
       const sevenDays = () => ({
         statistics: makeStatistics({ rangeClicks: 7 }),
         clicks: makeClicksPage([makeClick({ id: 2, city: 'Lisbon' })])
       });
 
-      // the Link answers after the others, so once it lands they have too
       const landLink = async (link: PromiseWithResolvers<Link>) => {
         link.resolve(repo());
         await vi.waitFor(() =>
@@ -561,8 +525,6 @@ describe('Statistics page', () => {
         await flushPromises();
       };
 
-      // until the figures and the Clicks of the change have landed, and the
-      // address has followed
       const landChange = async (
         change: ReturnType<typeof holdFiguresAndClicks>
       ) => {
@@ -674,7 +636,6 @@ describe('Statistics page', () => {
         const first = holdAll();
         await openPage();
         await landLink(first.link);
-        // every time, because $fetch tries a failed GET twice
         getStatistics.mockImplementation((event) => {
           if (getQuery(event).range === '7d') {
             throw createError({ statusCode: 500 });
@@ -709,10 +670,7 @@ describe('Statistics page', () => {
         await flushPromises();
         await landChange(change);
 
-        // every time, because $fetch tries a failed GET twice
-        getStatistics.mockImplementation(() => {
-          throw createError({ statusCode: 500 });
-        });
+        failEveryTime(getStatistics);
         getClicks.mockImplementation(() => thirtyDays().clicks);
         await chooseRange('24h');
 
@@ -760,7 +718,6 @@ describe('Statistics page', () => {
     expect(madridTime?.getAttribute('datetime')).toBe(
       '2026-11-19T12:29:00.000Z'
     );
-    // this year's Clicks leave the year out
     expect(madridTime?.textContent).toMatch(/^Nov 19, \d{1,2}:29\s[AP]M$/);
     expect(madridTime?.getAttribute('title')).toMatch(
       /^Nov 19, 2026, \d{1,2}:29:00\s[AP]M$/
@@ -879,7 +836,6 @@ describe('Statistics page', () => {
       ['Top referrer', '—']
     ]);
     expect(wrapper.find('table').exists()).toBe(false);
-    // the country list and the Click list
     expect(wrapper.text().match(/No Clicks in this range/g)).toHaveLength(2);
     expect(mapStrip()).toEqual(['Clicks by country', '0 countries']);
     expect(legend()).toEqual(['None']);
@@ -924,7 +880,6 @@ describe('Statistics page', () => {
             { country: 'ES', clicks: 118 },
             { country: 'US', clicks: 40 },
             { country: 'FR', clicks: 2 },
-            // Unknown has no dot, so it never sets the top step
             { country: 'XX', clicks: 500 }
           ]
         })
@@ -932,8 +887,6 @@ describe('Statistics page', () => {
 
       await mountPage();
 
-      // ceil(4 × ln(1 + n) / ln(1 + 118)) first reaches 2 at 3, 3 at 10 and
-      // 4 at 36
       expect(legend()).toEqual(['None', '1+', '3+', '10+', '36+']);
     });
 
@@ -947,7 +900,6 @@ describe('Statistics page', () => {
 
       await mountPage();
 
-      // with one Click at most, that Click lights the top step
       expect(legend()).toEqual(['None', '1+']);
     });
 
@@ -969,7 +921,6 @@ describe('Statistics page', () => {
       await point('PT');
       expect(tooltip()).toBe('Portugal · 1 Click');
 
-      // land with no Clicks does nothing
       await point('FR');
       expect(tooltip()).toBeUndefined();
 
@@ -1070,9 +1021,6 @@ describe('Statistics page', () => {
   });
 
   describe('range', () => {
-    // a voice control user says what a chip shows: its short label on a
-    // phone, its full range from sm. The name starts with the first and
-    // holds the second, and is the label alone when the two are the same
     it.each([
       [
         '/links/link-1',
@@ -1082,24 +1030,27 @@ describe('Statistics page', () => {
         '/es/links/link-1',
         ['24 h', '7 d, 7 días', '30 d, 30 días', '12 m, 12 meses']
       ]
-    ])('names each range by what it shows at %s', async (route, names) => {
-      await mountPage(route);
+    ])(
+      'names each range by what it shows, the short label first for voice control, at %s',
+      async (route, names) => {
+        await mountPage(route);
 
-      const buttons = [
-        ...document.body.querySelectorAll('[role="group"] button')
-      ];
-      expect(
-        buttons.map((button) => button.getAttribute('aria-label'))
-      ).toEqual(names);
-      for (const button of buttons) {
-        const [full, short] = [
-          ...button.querySelectorAll('span:not([aria-hidden])')
-        ].map((label) => label.textContent?.trim() ?? '');
-        const name = button.getAttribute('aria-label') ?? '';
-        expect(name.startsWith(short ?? '')).toBe(true);
-        expect(name).toContain(full);
+        const buttons = [
+          ...document.body.querySelectorAll('[role="group"] button')
+        ];
+        expect(
+          buttons.map((button) => button.getAttribute('aria-label'))
+        ).toEqual(names);
+        for (const button of buttons) {
+          const [full, short] = [
+            ...button.querySelectorAll('span:not([aria-hidden])')
+          ].map((label) => label.textContent?.trim() ?? '');
+          const name = button.getAttribute('aria-label') ?? '';
+          expect(name.startsWith(short ?? '')).toBe(true);
+          expect(name).toContain(full);
+        }
       }
-    });
+    );
 
     it('presses 30 days and asks for it by default', async () => {
       await mountPage();
@@ -1144,7 +1095,6 @@ describe('Statistics page', () => {
       expect(rangesAsked(getStatistics)).toEqual(['30d', '24h']);
       expect(rangesAsked(getClicks)).toEqual(['30d', '24h']);
 
-      // the default is left out of the address
       await chooseRange('30d, 30 days');
 
       expect(currentQuery()).toEqual({});
@@ -1161,10 +1111,7 @@ describe('Statistics page', () => {
       );
       await mountPage();
 
-      // every time, because $fetch tries a failed GET twice
-      getStatistics.mockImplementation(() => {
-        throw createError({ statusCode: 500 });
-      });
+      failEveryTime(getStatistics);
       await chooseRange('7d, 7 days');
 
       expect(toast.error).toHaveBeenCalledWith(
@@ -1214,7 +1161,6 @@ describe('Statistics page', () => {
       expect(botsAsked(getClicks)).toEqual(['false', 'true']);
       expect(rangesAsked(getClicks)).toEqual(['7d', '7d']);
 
-      // hidden Bots are left out of the address
       await toggleBots();
 
       expect(currentQuery()).toEqual({ range: '7d' });
@@ -1242,10 +1188,7 @@ describe('Statistics page', () => {
       getStatistics.mockReturnValue(makeStatistics({ rangeClicks: 1 }));
       await mountPage();
 
-      // every time, because $fetch tries a failed GET twice
-      getClicks.mockImplementation(() => {
-        throw createError({ statusCode: 500 });
-      });
+      failEveryTime(getClicks);
       await toggleBots();
 
       expect(toast.error).toHaveBeenCalledWith(
@@ -1259,7 +1202,6 @@ describe('Statistics page', () => {
   });
 
   describe('country', () => {
-    // the country each call to the Click list asked for
     const countriesAsked = () =>
       getClicks.mock.calls.map(([event]) => getQuery(event).country);
 
@@ -1268,15 +1210,12 @@ describe('Statistics page', () => {
         (button) => button.children[1]?.textContent?.trim() === code
       );
 
-    // the button beside the Click list's heading, in either language
     const chip = () =>
       document.body.querySelector<HTMLButtonElement>('h2 + button');
 
     const announced = () =>
       document.body.querySelector('[aria-live="polite"]')?.textContent?.trim();
 
-    // until the Clicks of the new filter have landed, or failed, and the
-    // address has followed
     const settle = async () => {
       await nextTick();
       await vi.waitFor(() =>
@@ -1361,7 +1300,6 @@ describe('Statistics page', () => {
       expect(countryRow('ES')?.getAttribute('aria-pressed')).toBe('true');
       expect(countryRow('PT')?.getAttribute('aria-pressed')).toBe('false');
       expect(wrapper.text()).toContain('1 of 118');
-      // only the Click list is fetched again
       expect(getStatistics).toHaveBeenCalledTimes(1);
       expect(countriesAsked()).toEqual([undefined, 'ES']);
       expect(rangesAsked(getClicks)).toEqual(['7d', '7d']);
@@ -1475,10 +1413,7 @@ describe('Statistics page', () => {
     it('shows the toast and keeps the rows when a pick fails', async () => {
       await mountPage();
 
-      // every time, because $fetch tries a failed GET twice
-      getClicks.mockImplementation(() => {
-        throw createError({ statusCode: 500 });
-      });
+      failEveryTime(getClicks);
       await pickRow('ES');
 
       expect(toast.error).toHaveBeenCalledWith(
@@ -1548,10 +1483,7 @@ describe('Statistics page', () => {
     it('shows the toast and keeps the rows when Load more fails', async () => {
       await mountPage();
 
-      // every time, because $fetch tries a failed GET twice
-      getClicks.mockImplementation(() => {
-        throw createError({ statusCode: 500 });
-      });
+      failEveryTime(getClicks);
       await loadMore();
 
       expect(toast.error).toHaveBeenCalledWith(
@@ -1575,11 +1507,9 @@ describe('Statistics page', () => {
   describe('live', () => {
     const NOW = new Date('2026-11-23T12:00:00.000Z');
 
-    // the Click id each call to the Click list sent as after
     const aftersAsked = () =>
       getClicks.mock.calls.map(([event]) => getQuery(event).after);
 
-    // the words at the end of the summary's strip, beside "Statistics"
     const liveState = () =>
       document.body
         .querySelector('h1')
@@ -1587,7 +1517,6 @@ describe('Statistics page', () => {
         ?.querySelector('[data-slot="card-header"]')
         ?.lastElementChild?.textContent?.trim();
 
-    // as the browser does when the tab hides or shows
     const setVisibility = (state: DocumentVisibilityState) => {
       Object.defineProperty(document, 'visibilityState', {
         configurable: true,
@@ -1597,12 +1526,10 @@ describe('Statistics page', () => {
     };
 
     afterEach(() => {
-      // back to the browser's own value
       Reflect.deleteProperty(document, 'visibilityState');
     });
 
     beforeEach(() => {
-      // the interval too, so 30 seconds pass at once
       vi.useFakeTimers({
         toFake: ['Date', 'setInterval', 'clearInterval'],
         now: NOW
@@ -1658,7 +1585,6 @@ describe('Statistics page', () => {
         expect.stringContaining('Madrid'),
         expect.stringContaining('Lisbon')
       ]);
-      // saved after the last saved Click shown, within the same filter
       expect(aftersAsked()).toEqual([undefined, '12']);
       expect(getQuery(getClicks.mock.calls[1]![0])).toMatchObject({
         range: '7d',
@@ -1767,7 +1693,6 @@ describe('Statistics page', () => {
       const { link } = holdAll();
       const wrapper = await openPage();
       late.resolve(makeStatistics({ rangeClicks: 9 }));
-      // given after the late answer, so once it lands the late one has too
       link.resolve(makeLink({ id: 'link-1', slug: 'repo' }));
       await vi.waitFor(() =>
         expect(wrapper.find('h1').text()).toBe('skuz.link/repo')
@@ -1794,7 +1719,6 @@ describe('Statistics page', () => {
       late.reject(
         createError({ statusCode: 404, statusMessage: 'Link not found' })
       );
-      // given after the late answer, so once it lands the late one has too
       link.resolve(makeLink({ id: 'link-1', slug: 'repo' }));
       await vi.waitFor(() =>
         expect(wrapper.find('h1').text()).toBe('skuz.link/repo')
@@ -1806,7 +1730,6 @@ describe('Statistics page', () => {
     it('puts a Click saved late in its place by time, and asks for the Clicks saved after it', async () => {
       await mountPage();
 
-      // its Redirect came before Madrid's, but its row was saved after
       getClicks.mockImplementation((event) =>
         getQuery(event).after === '12'
           ? makeClicksPage([
@@ -1837,7 +1760,6 @@ describe('Statistics page', () => {
     it('shows a Click saved late once and in its place, when Load more brings it again', async () => {
       await mountPage();
 
-      // older than every Click shown, so the next page holds it too
       const vigo = makeClick({
         id: 13,
         createdAt: new Date('2026-11-18T12:00:00.000Z'),
@@ -1898,7 +1820,6 @@ describe('Statistics page', () => {
       expect(getStatistics).toHaveBeenCalledTimes(2);
       expect(wrapper.text()).toContain('Porto');
 
-      // and again 30 seconds later
       vi.advanceTimersByTime(30_000);
       await vi.waitFor(() => expect(getClicks).toHaveBeenCalledTimes(3));
     });
@@ -1917,8 +1838,6 @@ describe('Statistics page', () => {
     it('loads the list again from the top when a full page of new Clicks arrives', async () => {
       await mountPage();
 
-      // 50 newer Clicks may leave a gap below them, so the first page comes
-      // again, with a cursor of its own
       const newer = Array.from({ length: 50 }, (_, index) =>
         makeClick({
           id: 100 - index,
@@ -1955,7 +1874,6 @@ describe('Statistics page', () => {
       expect(aftersAsked()).toEqual([undefined, '12', undefined]);
       expect(cursorsAsked()).toEqual([undefined, undefined, undefined]);
 
-      // Load more goes on from the new first page
       await loadMore();
 
       expect(cursorsAsked().at(-1)).toBe('top-2');
@@ -1966,10 +1884,7 @@ describe('Statistics page', () => {
       getStatistics.mockReturnValue(makeStatistics({ rangeClicks: 2 }));
       await mountPage();
 
-      // every time, because $fetch tries a failed GET twice
-      getStatistics.mockImplementation(() => {
-        throw createError({ statusCode: 500 });
-      });
+      failEveryTime(getStatistics);
       vi.advanceTimersByTime(30_000);
       await vi.waitFor(() => expect(getStatistics).toHaveBeenCalledTimes(3));
       await flushPromises();
@@ -2057,8 +1972,6 @@ describe('Statistics page', () => {
       ]);
       expect(loadMoreButton()).toBeDefined();
 
-      // the tick lands at 13:00:30, so Lisbon's Click is 24 hours and 30
-      // seconds old
       vi.setSystemTime(new Date('2026-11-23T13:00:00.000Z'));
       vi.advanceTimersByTime(30_000);
       await vi.waitFor(() =>
@@ -2070,7 +1983,6 @@ describe('Statistics page', () => {
         expect.stringContaining('Porto'),
         expect.stringContaining('Madrid')
       ]);
-      // every Click below Lisbon's is older still
       expect(loadMoreButton()).toBeUndefined();
     });
   });
@@ -2171,10 +2083,7 @@ describe('Statistics page', () => {
   });
 
   it('fails with a fatal 500 when the figures route fails after the page has opened', async () => {
-    // after the held answer too, because $fetch tries a failed GET twice
-    getStatistics.mockImplementation(() => {
-      throw createError({ statusCode: 500 });
-    });
+    failEveryTime(getStatistics);
     const { statistics } = holdAll();
     await openPage();
 
@@ -2186,10 +2095,7 @@ describe('Statistics page', () => {
   });
 
   it('fails with a fatal error when the Clicks fail to load', async () => {
-    // every time, because $fetch tries a failed GET twice
-    getClicks.mockImplementation(() => {
-      throw createError({ statusCode: 500 });
-    });
+    failEveryTime(getClicks);
 
     expect(await mountFailingPage()).toMatchObject({
       status: 500,

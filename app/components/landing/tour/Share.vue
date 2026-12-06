@@ -15,23 +15,19 @@ const requestURL = useRequestURL();
 const { slug, redirectUrl } = LANDING_TOUR_LINK;
 const hueStyle = linkHueStyle(slug);
 const created = computed(() => sampleDate(SAMPLE_START, locale.value));
-// the copy toast's Short URL, on the page's own origin as the app's
 const shortUrl = `${requestURL.origin}/${slug}`;
 </script>
 
 <template>
-  <!-- a picture: nothing in it takes focus or answers the pointer -->
   <div
     class="grid items-center gap-8 px-4 py-5 md:min-h-[420px] md:p-8 lg:grid-cols-2"
   >
-    <!-- the Link card, in its own hue -->
     <UiCard class="link-hue pointer-events-none" :style="hueStyle">
       <UiCardHeader class="pr-0">
         <span class="led text-(color:--link-hue)" />
         <span class="type-eyebrow text-faint-foreground">
           {{ $t('links.card.label') }}
         </span>
-        <!-- the three dots light while the toast shows -->
         <span
           :class="[
             'ml-auto flex w-9 items-center justify-center self-stretch border-l transition-[color,filter] duration-120',
@@ -43,7 +39,6 @@ const shortUrl = `${requestURL.origin}/${slug}`;
           <MoreHorizontalIcon />
         </span>
       </UiCardHeader>
-      <!-- the card's title is plain text here: a picture adds no heading -->
       <UiCardContent class="flex-row items-center gap-5">
         <div class="min-w-0 flex-1">
           <span class="type-title block truncate">/{{ slug }}</span>
@@ -70,7 +65,6 @@ const shortUrl = `${requestURL.origin}/${slug}`;
     </UiCard>
 
     <div class="flex min-w-0 flex-col gap-4">
-      <!-- the Short URL plate, as ShortUrlPlate draws it, with a pictured Copy -->
       <div
         class="bg-card border-border-strong pointer-events-none flex items-center justify-between gap-4 border py-4 pr-4 pl-5"
       >
@@ -90,7 +84,6 @@ const shortUrl = `${requestURL.origin}/${slug}`;
         </LandingTourPicturedButton>
       </div>
 
-      <!-- a browser's address bar, as the Visitor opens the Short URL -->
       <div class="flex flex-col gap-2">
         <span
           class="bg-background border-border-strong type-code flex h-10 items-center gap-2 overflow-hidden border px-3 whitespace-nowrap"
@@ -104,7 +97,6 @@ const shortUrl = `${requestURL.origin}/${slug}`;
             frame.opened ? 'text-foreground' : 'text-faint-foreground'
           ]"
         >
-          <!-- dark until opened: no glow, even in dark -->
           <span
             :class="[
               'led',
@@ -121,7 +113,6 @@ const shortUrl = `${requestURL.origin}/${slug}`;
         </span>
       </div>
 
-      <!-- the app's copy toast, as Sonner draws it -->
       <div
         v-if="frame.toast"
         class="bg-popover text-popover-foreground border-border-strong shadow-popover flex max-w-[340px] items-start gap-3 border px-3.5 py-3"

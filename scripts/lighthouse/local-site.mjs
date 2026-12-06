@@ -1,9 +1,3 @@
-// The local site `pnpm lighthouse` measures: a production build, served the
-// way Cloudflare serves it. It builds with throwaway secrets, applies the
-// migrations to a fresh local D1 and serves the build with `wrangler dev`
-// over plain HTTP, behind a proxy that compresses as Cloudflare does. All of
-// it stays in the work folder, away from the real `.env`, `.nuxt`, `.output`
-// and the developer's local D1.
 import { randomBytes } from 'node:crypto';
 import { mkdir, readFile, rm, rmdir, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
@@ -23,8 +17,7 @@ const ENV_FILE = join(WORK_DIR, 'throwaway.env');
 const WORKER_LOG = join(WORK_DIR, 'wrangler.log');
 const BUILD_SCRIPT = join(ROOT, 'scripts/lighthouse/build.mjs');
 
-// Nitro writes this on every build, so that root `wrangler` commands use the
-// config it generated. It would point them at the Lighthouse build
+// why: Nitro rewrites this on every build to point root `wrangler` commands at that build
 const DEPLOY_REDIRECT = join(ROOT, '.wrangler/deploy/config.json');
 
 const throwawaySecrets = (origin) =>
@@ -38,7 +31,7 @@ const throwawaySecrets = (origin) =>
     ''
   ].join('\n');
 
-// so the throwaway file sets every app variable, even one the shell exports
+// why: a dotenv file never overrides a variable the shell already exports
 const withoutAppVariables = (env) =>
   Object.fromEntries(
     Object.entries(env).filter(([name]) => !/^(?:NUXT|NITRO)_/.test(name))
@@ -74,6 +67,17 @@ const assertFree = async (port) => {
   }
 };
 
+const removeDeployRedirectAndItsEmptyFolders = async () => {
+  await rm(DEPLOY_REDIRECT, { force: true });
+  await rmdir(dirname(DEPLOY_REDIRECT)).catch(() => {});
+  await rmdir(dirname(dirname(DEPLOY_REDIRECT))).catch(() => {});
+};
+
+const restoreDeployRedirect = (previous) =>
+  previous === undefined
+    ? removeDeployRedirectAndItsEmptyFolders()
+    : writeFile(DEPLOY_REDIRECT, previous);
+
 const build = async ({ env, signal }) => {
   const redirect = await readFile(DEPLOY_REDIRECT, 'utf8').catch(
     () => undefined
@@ -90,13 +94,7 @@ const build = async ({ env, signal }) => {
       }
     );
   } finally {
-    // leave the file as `nuxt build` last left it, or gone if it never ran
-    if (redirect === undefined) {
-      await rm(DEPLOY_REDIRECT, { force: true });
-      // and the folders it made, when nothing else is in them
-      await rmdir(dirname(DEPLOY_REDIRECT)).catch(() => {});
-      await rmdir(dirname(dirname(DEPLOY_REDIRECT))).catch(() => {});
-    } else await writeFile(DEPLOY_REDIRECT, redirect);
+    await restoreDeployRedirect(redirect);
   }
 };
 
@@ -135,11 +133,10 @@ const startWorker = ({ env, port, inspectorPort }) =>
       String(inspectorPort),
       '--persist-to',
       D1_DIR,
-      // an absolute path, as wrangler reads it from the config's folder
+      // why: wrangler resolves a relative --env-file from the config's folder, so ENV_FILE stays absolute
       '--env-file',
       ENV_FILE,
-      // keep the local address: the routes in the Wrangler config would
-      // rewrite every request to http://skuz.link
+      // why: wrangler otherwise rewrites every request to the production route, http://skuz.link
       '--infer-origin-from-routes=false',
       '--show-interactive-dev-session=false',
       '--log-level',
@@ -148,7 +145,13 @@ const startWorker = ({ env, port, inspectorPort }) =>
     { cwd: WORK_DIR, env, logFile: WORKER_LOG }
   );
 
-const waitUntilServing = async ({ worker, port, signal }) => {
+const workerAnswers = (workerPort) =>
+  fetchRaw(`http://${HOST}:${workerPort}/`, { timeout: 10_000 }).then(
+    () => true,
+    () => false
+  );
+
+const waitUntilWorkerServes = async ({ worker, workerPort, signal }) => {
   const deadline = Date.now() + 60_000;
   for (;;) {
     signal.throwIfAborted();
@@ -156,13 +159,7 @@ const waitUntilServing = async ({ worker, port, signal }) => {
       throw new Error(
         `wrangler dev stopped before it served the build. See ${WORKER_LOG}`
       );
-    try {
-      // the Worker itself: the proxy answers 502 until it is up
-      await fetchRaw(`http://${HOST}:${port}/`, { timeout: 10_000 });
-      return;
-    } catch {
-      // not up yet
-    }
+    if (await workerAnswers(workerPort)) return;
     if (Date.now() > deadline)
       throw new Error(
         `wrangler dev didn't answer within 60 s. See ${WORKER_LOG}`
@@ -171,7 +168,6 @@ const waitUntilServing = async ({ worker, port, signal }) => {
   }
 };
 
-// Builds and serves the app, and resolves once it answers
 export async function startLocalSite({ log, signal }) {
   const [port, workerPort, inspectorPort] = await pickFreePorts(3);
   const origin = `http://${HOST}:${port}`;
@@ -207,7 +203,7 @@ export async function startLocalSite({ log, signal }) {
       port,
       upstreamPort: workerPort
     });
-    await waitUntilServing({ worker, port: workerPort, signal });
+    await waitUntilWorkerServes({ worker, workerPort, signal });
   } catch (error) {
     await stop();
     throw error;

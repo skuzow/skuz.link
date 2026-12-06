@@ -1,7 +1,6 @@
 <script lang="ts" setup>
 import { LANDING_REPOSITORY_URL } from '@/constants/landing.constant';
 
-// every answer is true of the product today
 const QUESTIONS = [
   'who',
   'record',
@@ -12,7 +11,6 @@ const QUESTIONS = [
   'source'
 ] as const;
 
-// the address, without its scheme, is the link's text
 const repositoryText = LANDING_REPOSITORY_URL.replace(/^https:\/\//, '');
 
 const headingId = useId();
@@ -29,7 +27,6 @@ const headingId = useId();
       {{ $t('landing.faq.title.second') }}
     </h2>
 
-    <!-- the first row starts open, and each row opens on its own -->
     <UiAccordion type="multiple" :default-value="[QUESTIONS[0]]">
       <UiAccordionItem
         v-for="question in QUESTIONS"
@@ -40,7 +37,6 @@ const headingId = useId();
           {{ $t(`landing.faq.items.${question}.question`) }}
         </UiAccordionTrigger>
         <UiAccordionContent class="max-w-[62ch]">
-          <!-- underlined, like the login page's links, inside a sentence -->
           <i18n-t
             v-if="question === 'source'"
             keypath="landing.faq.items.source.answer"

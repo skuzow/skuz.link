@@ -5,7 +5,6 @@ const { mountLanding } = setupLandingPage();
 
 const faq = () => regionByHeading('Questions,');
 
-// the Accordion's row triggers, each naming its question
 const questions = (region = faq()) => [
   ...region.querySelectorAll<HTMLButtonElement>('button[aria-expanded]')
 ];

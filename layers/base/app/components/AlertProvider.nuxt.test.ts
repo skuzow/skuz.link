@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import CheckIcon from '~icons/pixelarticons/check';
 import CloseIcon from '~icons/pixelarticons/close';
 import AlertProvider from './AlertProvider.vue';
+import { unmountAndClearBody } from '#layers/base/app/testing/teardown';
 
 const media = vi.hoisted(() => ({ isDesktop: false }));
 
@@ -28,7 +29,7 @@ const openAlert = async (danger = false) => {
     expect(document.body.textContent).toContain('Delete this?')
   );
 
-  // wrapped, because returning the promise itself would wait for its answer
+  // why: an async function adopts a returned promise, so the bare answer would block until the alert is answered
   return { answer };
 };
 
@@ -60,9 +61,7 @@ const expectAnswerButtons = (danger: boolean) => {
 };
 
 afterEach(() => {
-  // unmount before resetting state, or Vue patches the cleared body
-  mounted?.unmount();
-  document.body.innerHTML = '';
+  unmountAndClearBody(mounted);
   media.isDesktop = false;
 });
 

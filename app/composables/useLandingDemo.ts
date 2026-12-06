@@ -7,10 +7,6 @@ import {
   usePreferredReducedMotion
 } from '@vueuse/core';
 
-// Whether a landing demo may run: its element is on screen, the browser tab
-// shows, motion isn't reduced and the demo isn't paused. Nothing runs on the
-// server, and motion counts as reduced only once mounted, so the first client
-// render matches the server's
 export const useLandingDemo = (
   target: MaybeElementRef,
   isPaused: MaybeRefOrGetter<boolean>
@@ -24,6 +20,7 @@ export const useLandingDemo = (
     isOnScreen.value = entries.at(-1)?.isIntersecting ?? false;
   });
 
+  // why: motion counts as reduced only once mounted, so the first client render matches the server's
   const isMotionReduced = computed(
     () => isMounted.value && reducedMotion.value === 'reduce'
   );

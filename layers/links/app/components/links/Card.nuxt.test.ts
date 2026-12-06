@@ -3,7 +3,10 @@ import { DOMWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { toast } from 'vue-sonner';
 import { TooltipProvider } from '#layers/base/app/components/ui/tooltip';
-import { makeLink } from '#layers/links/app/testing/fixtures';
+import {
+  makeLink,
+  sameDayInEveryTimeZone
+} from '#layers/links/app/testing/fixtures';
 import LinksCard from './Card.vue';
 
 vi.mock('vue-sonner', async (importOriginal) => ({
@@ -15,19 +18,16 @@ const LINK = makeLink({
   id: 'link-1',
   slug: 'repo',
   clicks: 1204,
-  // midday, so the date holds in whatever time zone the tests run
-  createdAt: new Date('2026-10-02T12:00:00.000Z')
+  createdAt: sameDayInEveryTimeZone('2026-10-02')
 });
 
 const mountCard = async (route = '/links') => {
   const wrapper = await mountSuspended(
-    // the root layout provides this in the app
     { render: () => h(TooltipProvider, () => h(LinksCard, { link: LINK })) },
     { route, attachTo: document.body }
   );
 
   const openMenu = async () => {
-    // by its role, since its label follows the locale
     await wrapper
       .find('button[aria-haspopup="menu"]')
       .trigger('keydown', { key: 'Enter' });

@@ -9,12 +9,10 @@ const { copyShortUrl } = useLinkCopy();
 </script>
 
 <template>
-  <!-- 184px is the 64px Header plus 120px left for the Tour's first headline line -->
   <section
     :aria-labelledby="headlineId"
     class="relative isolate flex items-center border-b lg:min-h-[min(960px,max(560px,calc(100svh-184px)))]"
   >
-    <!-- isolate keeps the field behind the Hero's content, and the Header's z-10 keeps it under the blur -->
     <PixelField variant="landing" />
 
     <div

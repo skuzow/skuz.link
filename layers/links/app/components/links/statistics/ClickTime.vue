@@ -8,15 +8,13 @@ const { locale } = useI18n();
 const isMounted = shallowRef(false);
 onMounted(() => (isMounted.value = true));
 
-// the year only when it isn't this year; by UTC, so the Worker and the
-// browser agree around New Year and hydration holds
+// why: the Worker runs in UTC, so the year compares in UTC or hydration fails around New Year
 const year =
   new Date(date).getUTCFullYear() === new Date().getUTCFullYear()
     ? undefined
     : 'numeric';
 
-// set once mounted: NuxtTime formats its text in the Owner's timezone before
-// hydration, but not its title, which the Worker would format in UTC
+// why: NuxtTime formats its text in the browser's timezone before hydration but not its title, which the Worker would format in UTC
 const fullTime = computed(() =>
   isMounted.value
     ? new Intl.DateTimeFormat(locale.value, {
@@ -28,7 +26,7 @@ const fullTime = computed(() =>
 </script>
 
 <template>
-  <!-- not d(): the Worker formats in UTC, so a time would fail hydration -->
+  <!-- why: d() would format in the Worker's UTC, so the time would fail hydration -->
   <NuxtTime
     :datetime="date"
     :locale="locale"

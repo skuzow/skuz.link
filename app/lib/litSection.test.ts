@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { litSection } from './litSection';
 
-// the line 88px from the top, under the Header
 const LINE = 88;
 
 describe('litSection', () => {
@@ -36,7 +35,6 @@ describe('litSection', () => {
   });
 
   it('lights a pending jump over the end of the page', () => {
-    // a jump to the second-last section, which can't reach the line
     expect(
       litSection({
         tops: [-900, -300, 200, 450],

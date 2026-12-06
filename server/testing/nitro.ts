@@ -10,8 +10,6 @@ type HookCallback = (...args: never[]) => unknown;
 
 const registeredHooks = new Map<HookName, HookCallback[]>();
 
-// stands in for Nitro's runtime app: the test server runs every layer's
-// plugins against it, and server code reaches it through useNitroApp()
 const testNitroApp = {
   hooks: {
     hook: (name: HookName, callback: HookCallback) => {

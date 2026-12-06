@@ -10,21 +10,15 @@ import {
   LANDING_TOUR_LINK
 } from '../constants/landing.constant';
 
-// the landing page's demos: their sample data and timing. Pure: no Vue, no
-// clock, and no randomness but its own seeded stream
-
-// sample Clicks start here, fixed so every render shows the same ones
 export const SAMPLE_START: Date = new Date(Date.UTC(2026, 10, 28, 13, 29));
 
-// sample dates are always shown in UTC, so the Worker and the browser render
-// the same text: "Nov 28, 2026" and "28 nov 2026"
+// why: sample dates show in UTC so the Worker and the browser render the same text
 export const sampleDate = (date: Date, locale: string): string =>
   new Intl.DateTimeFormat(locale, {
     dateStyle: 'medium',
     timeZone: 'UTC'
   }).format(date);
 
-// "1:29 PM" and "13:29"
 export const sampleTime = (date: Date, locale: string): string =>
   new Intl.DateTimeFormat(locale, {
     hour: 'numeric',
@@ -32,7 +26,6 @@ export const sampleTime = (date: Date, locale: string): string =>
     timeZone: 'UTC'
   }).format(date);
 
-// "Nov 28, 1:29 PM" and "28 nov, 13:29"
 export const sampleDayTime = (date: Date, locale: string): string =>
   new Intl.DateTimeFormat(locale, {
     month: 'short',
@@ -42,8 +35,6 @@ export const sampleDayTime = (date: Date, locale: string): string =>
     timeZone: 'UTC'
   }).format(date);
 
-// the one Click the Click row lays out field by field. Its region and client
-// are what Cloudflare and the user agent give, so they aren't translated
 export const SAMPLE_LEDGER_CLICK = {
   createdAt: SAMPLE_START,
   country: 'ES',
@@ -58,14 +49,11 @@ export const SAMPLE_LEDGER_CLICK = {
   'createdAt' | 'city' | 'region' | 'referrer' | 'browser' | 'os' | 'device'
 > & { country: string };
 
-// what Statistics would show for some sample Clicks, with how many there are
 export type SampleTally = Pick<
   LinkStatistics,
   'countries' | 'topReferrer' | 'countryClicks'
 > & { clicks: number };
 
-// what a sample Click shows: a Click's Where and From, always known, without
-// the client; its id is its place in the stream, from 1
 export type SampleClick = Pick<Click, 'id' | 'createdAt' | 'referrer'> & {
   country: string;
   city: string;
@@ -73,7 +61,6 @@ export type SampleClick = Pick<Click, 'id' | 'createdAt' | 'referrer'> & {
 
 type Weighted<T> = [weight: number, value: T][];
 
-// weighted as in the artifact's preview, with about a third of Clicks Direct
 const PLACES: Weighted<[country: string, cities: string[]]> = [
   [26, ['ES', ['Madrid', 'Barcelona', 'Valencia', 'Seville']]],
   [20, ['US', ['Austin', 'San Francisco', 'New York', 'Seattle']]],
@@ -107,7 +94,6 @@ const REFERRERS: Weighted<string | null> = [
   [2, 't.me']
 ];
 
-// one step of mulberry32: the next state, and its number in [0, 1)
 const mulberry32 = (seed: number): [seed: number, value: number] => {
   const next = (seed + 0x6d2b79f5) >>> 0;
   let mixed = Math.imul(next ^ (next >>> 15), 1 | next);
@@ -116,8 +102,6 @@ const mulberry32 = (seed: number): [seed: number, value: number] => {
   return [next, ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296];
 };
 
-// the same numbers in [0, 1) from the same seed, as the preview's. state()
-// gives the state reached, so a stream can pick up where it stopped
 const seededRandom = (seed: number) => {
   const random = () => {
     const [next, value] = mulberry32(seed);
@@ -142,15 +126,12 @@ const pick = <T>(random: () => number, list: Weighted<T>): T => {
   return list[0]![1];
 };
 
-// the first count Clicks of a seed's stream, oldest first, 4 to 54 seconds
-// apart from SAMPLE_START on
 export const sampleClicks = (seed: number, count: number): SampleClick[] => {
   const random = seededRandom(seed);
   const clicks: SampleClick[] = [];
   let time = SAMPLE_START.getTime();
 
   for (let id = 1; id <= count; id++) {
-    // the draws keep the preview's order: the gap, the place, the city, the Referrer
     time += 4000 + Math.floor(random() * 50000);
     const [country, cities] = pick(random, PLACES);
     const city = cities[Math.floor(random() * cities.length)]!;
@@ -167,19 +148,17 @@ export const sampleClicks = (seed: number, count: number): SampleClick[] => {
   return clicks;
 };
 
-const byKey = (keyA: string, keyB: string) => {
+const byCodeOrder = (keyA: string, keyB: string) => {
   if (keyA < keyB) return -1;
   if (keyA > keyB) return 1;
 
   return 0;
 };
 
-// counts as the server does: ties go to the first code or host, in SQL's
-// plain code order
 const byCountThenKey = (
   [keyA, countA]: [string, number],
   [keyB, countB]: [string, number]
-) => countB - countA || byKey(keyA, keyB);
+) => countB - countA || byCodeOrder(keyA, keyB);
 
 const countBy = (keys: (string | null)[]): [string, number][] => {
   const counts = new Map<string, number>();
@@ -204,8 +183,6 @@ export const tallySampleClicks = (clicks: SampleClick[]): SampleTally => {
   };
 };
 
-// the Statistics panel's Clicks in each range, for the Hero's github, before
-// any sample Click arrives
 const STATISTICS_RANGE_CLICKS: Readonly<Record<ClickRange, number>> = {
   '24h': 14,
   '7d': 96,
@@ -213,17 +190,12 @@ const STATISTICS_RANGE_CLICKS: Readonly<Record<ClickRange, number>> = {
   '12m': 1018
 };
 
-// github's Lifetime Clicks, as on the Hero's Example panel
 const STATISTICS_LIFETIME_CLICKS = LANDING_EXAMPLE_LINKS.find(
   ({ slug }) => slug === LANDING_PLATE_SLUG
 )!.clicks;
 
-// a sample Click arrives this often, in ms, while the panel may run
 export const STATISTICS_CLICK_EVERY = 3000;
 
-// what the Statistics panel reads out for a range once some sample Clicks
-// have arrived: each one adds to the range and to Lifetime Clicks, and the
-// countries and the top Referrer are the tally of that many sample Clicks
 export const sampleStatistics = (
   range: ClickRange,
   arrived: number
@@ -243,33 +215,26 @@ export const TOUR_SCENES = ['create', 'share', 'watch'] as const;
 
 export type TourScene = (typeof TOUR_SCENES)[number];
 
-// how long each scene plays, in ms
 export const TOUR_SCENE_LENGTH: Readonly<Record<TourScene, number>> = {
   create: 7600,
   share: 7200,
   watch: 9000
 };
 
-// each tab's progress bar
 export const TOUR_PROGRESS_CELLS = 8;
 
-// the cells a scene's progress bar lights at a time since it started: one
-// from the start, and all of them from its end
 export const tourProgress = (scene: TourScene, time: number): number =>
   Math.min(
     TOUR_PROGRESS_CELLS,
     Math.floor((TOUR_PROGRESS_CELLS * time) / TOUR_SCENE_LENGTH[scene]) + 1
   );
 
-// a pictured Button stays down this long, like a key
 const PRESS_FOR = 220;
 
 export interface TourCreateFrame {
   slug: string;
   redirectUrl: string;
-  // the field that carries the ring and the caret
   focus: 'slug' | 'redirectUrl' | null;
-  // Create link is down
   pressed: boolean;
 }
 
@@ -282,8 +247,6 @@ const CREATE_AT =
   REDIRECT_URL_AT + REDIRECT_URL.length * REDIRECT_URL_STEP + 500;
 const BLUR_AT = CREATE_AT + 300;
 
-// what has been typed of text by time: its first character at start, then
-// one more every step
 const typed = (text: string, start: number, step: number, time: number) =>
   time < start ? '' : text.slice(0, Math.floor((time - start) / step) + 1);
 
@@ -305,16 +268,11 @@ const createFrame = (time: number): TourCreateFrame => ({
 });
 
 export interface TourShareFrame {
-  // Copy is down
   pressed: boolean;
-  // the copy toast shows, and the card's three dots light
   toast: boolean;
-  // the address bar: the Short URL until the Redirect, then the Redirect URL
   address: string;
-  // a Visitor has opened the Short URL
   opened: boolean;
   redirected: boolean;
-  // the card's Clicks
   clicks: number;
 }
 
@@ -322,7 +280,6 @@ const COPY_AT = 700;
 const TOAST_FOR = 1600;
 const OPEN_AT = COPY_AT + TOAST_FOR + 600;
 const REDIRECT_AT = OPEN_AT + 900;
-// as a browser's address bar shows them
 const SHORT_ADDRESS = `skuz.link/${SLUG}`;
 const REDIRECT_ADDRESS = REDIRECT_URL.replace(/^https?:\/\//, '');
 
@@ -340,11 +297,8 @@ const shareFrame = (time: number): TourShareFrame => {
 };
 
 export interface TourWatchFrame {
-  // the readout: the Link is new, so Lifetime Clicks match the range's
   statistics: LinkStatistics;
-  // the newest Clicks, newest first
   feed: SampleClick[];
-  // the newest Click in the feed flashes
   fresh: boolean;
 }
 
@@ -352,7 +306,6 @@ const MORE_CLICKS = 12;
 const CLICK_EVERY = 560;
 const FLASH_FOR = 1200;
 const FEED_SIZE = 6;
-// the Share scene's one Click, then the twelve that follow it
 const TOUR_CLICKS = sampleClicks(11, 1 + MORE_CLICKS);
 
 const watchFrame = (time: number): TourWatchFrame => {
@@ -377,15 +330,11 @@ const FRAMES: {
   [Scene in keyof TourFrames]: (time: number) => TourFrames[Scene];
 } = { create: createFrame, share: shareFrame, watch: watchFrame };
 
-// a scene's frame at a time since it started; any time at or past its length
-// gives its finished frame
 export const tourFrame = <Scene extends keyof TourFrames>(
   scene: Scene,
   time: number
 ): TourFrames[Scene] => FRAMES[scene](Math.min(time, TOUR_SCENE_LENGTH[scene]));
 
-// LandingClose's wall: one tile for each of these example Slugs, the
-// preview's fixed list. They're only drawn, never linked to
 export const SLUG_WALL_SLUGS: readonly string[] = [
   'github',
   'cv',
@@ -531,17 +480,13 @@ export const SLUG_WALL_SLUGS: readonly string[] = [
   'stable'
 ];
 
-// the wall ticks this often, in ms, while it may run
 export const SLUG_WALL_TICK = 160;
 
 export interface SlugWall {
-  // the ticks each tile stays lit for, 0 when it's out
   lives: readonly number[];
-  // where the wall's seeded stream has got to
   seed: number;
 }
 
-// at rest about a sixth of the tiles are lit, from the preview's seed
 export const slugWallAtRest = (): SlugWall => {
   const random = seededRandom(5);
   const lives = SLUG_WALL_SLUGS.map(() =>
@@ -554,8 +499,6 @@ export const slugWallAtRest = (): SlugWall => {
 export const slugWallLit = ({ lives }: SlugWall): boolean[] =>
   lives.map((life) => life > 0);
 
-// a tick ages every lit tile by one, then may light one more, for 10 to 33
-// ticks, as the preview's; the pick misses when it lands on a lit tile
 export const tickSlugWall = ({ lives, seed }: SlugWall): SlugWall => {
   const random = seededRandom(seed);
   const aged = lives.map((life) => Math.max(0, life - 1));
@@ -565,12 +508,10 @@ export const tickSlugWall = ({ lives, seed }: SlugWall): SlugWall => {
   return { lives: aged, seed: random.state() };
 };
 
-// the hue of each tile's mark, in the wall's order
 export const SLUG_WALL_HUES: readonly string[] = SLUG_WALL_SLUGS.map(
   (slug) => slugMark(slug).hue
 );
 
-// the tiles a typed Slug lights: those whose mark shares its hue
 export const slugWallMatches = (slug: string): boolean[] => {
   const { hue } = slugMark(slug);
 

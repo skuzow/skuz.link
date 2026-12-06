@@ -11,8 +11,7 @@ const readMigrations = () =>
     .sort()
     .map((file) => readFileSync(new URL(file, MIGRATIONS_DIR), 'utf8'));
 
-// wrangler's getPlatformProxy stubs caches as a no-op, so use Miniflare
-// directly to get a real local D1 and Workers cache
+// why: wrangler's getPlatformProxy stubs caches as a no-op, so Miniflare gives the real local D1 and Workers cache
 export const createTestPlatform = async () => {
   const miniflare = new Miniflare(
     convertV4MiniflareOptions({

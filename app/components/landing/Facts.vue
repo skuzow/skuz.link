@@ -6,7 +6,6 @@ import GlobeIcon from '~icons/pixelarticons/globe';
 import KeyIcon from '~icons/pixelarticons/key';
 import RobotIcon from '~icons/pixelarticons/robot';
 
-// every fact is true of the product today
 const FACTS = [
   { key: 'signIn', icon: KeyIcon },
   { key: 'noIp', icon: EyeClosedIcon },
@@ -18,13 +17,10 @@ const FACTS = [
 </script>
 
 <template>
-  <!-- the hairlines run the full window, and the facts sit in the container.
-  A plain list, with no landmark name -->
   <div class="mt-20 border-y">
     <ul
       class="mx-auto grid w-full max-w-6xl grid-cols-2 px-4 sm:grid-cols-3 md:px-8 lg:grid-cols-6"
     >
-      <!-- a cell's left hairline starts every row but the first column's -->
       <li
         v-for="fact in FACTS"
         :key="fact.key"

@@ -33,15 +33,11 @@ const METHOD_SUFFIX_REGEX: RegExp =
 interface TestRequestInit extends Omit<RequestInit, 'body'> {
   json?: unknown;
   origin?: string;
-  // false leaves out the Cloudflare context, like the internal fetch that
-  // renders Nuxt's error page on the Worker
   cloudflare?: boolean;
-  // the request's Cloudflare properties, such as its country; left out by default
   cf?: Record<string, unknown>;
 }
 
-// Nitro's scan order: root first, then layers in reverse alphabetical order
-const listServerDirs = () => [
+const listServerDirsInNitroOrder = () => [
   new URL('server/', ROOT_DIR),
   ...readdirSync(LAYERS_DIR, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
@@ -66,8 +62,6 @@ const loadDefaultExport = async <T>(file: URL): Promise<T> => {
 
 const loadHandler = (file: URL) => loadDefaultExport<EventHandler>(file);
 
-// runs every layer's Nitro plugins against the test Nitro app, so the hooks
-// they register fire when server code calls them through useNitroApp()
 const runPlugins = async (serverDirs: URL[]) => {
   const nitroApp = useNitroApp();
   nitroApp.hooks.removeAllHooks();
@@ -84,7 +78,6 @@ const runPlugins = async (serverDirs: URL[]) => {
   }
 };
 
-// mirrors Nitro file routing: index.get.ts, [id], [...all]
 const toApiRoute = (file: string) => {
   const path = file.replace(/\.ts$/, '');
   const method = path.match(METHOD_SUFFIX_REGEX)?.[1] as
@@ -101,7 +94,7 @@ const toApiRoute = (file: string) => {
 
 const createTestApp = async () => {
   const app = createApp();
-  const serverDirs = listServerDirs();
+  const serverDirs = listServerDirsInNitroOrder();
 
   await runPlugins(serverDirs);
 
@@ -114,7 +107,7 @@ const createTestApp = async () => {
   }
 
   const router = createRouter();
-  // Nitro keeps the first handler per route and method, so root wins
+  // why: Nitro keeps the first handler per route and method, so root wins
   const registeredRoutes = new Set<string>();
 
   for (const serverDir of serverDirs) {
@@ -135,15 +128,10 @@ const createTestApp = async () => {
   return app;
 };
 
-/**
- * Runs the real server plugins, middleware and API routes on a fresh local D1 and
- * Workers cache. The cache is not cleared between tests, so give each test
- * its own slugs.
- */
 export const setupTestServer = async () => {
   const platform = await createTestPlatform();
   vi.stubGlobal('caches', platform.caches);
-  // Nitro's Cloudflare entry also keeps the bindings on globalThis
+  // why: Nitro's Cloudflare entry also keeps the bindings on globalThis
   vi.stubGlobal('__env__', platform.env);
 
   const db = drizzle(platform.env.db, { schema });
@@ -171,8 +159,6 @@ export const setupTestServer = async () => {
     await platform.dispose();
   });
 
-  // swaps the Workers cache for the current test, so a test can take it
-  // away (null) or inject faults; the real one is back after each test
   const stubCache = (cache: Partial<Cache> | null) => {
     vi.stubGlobal('caches', cache ? { default: cache } : undefined);
   };
@@ -203,7 +189,6 @@ export const setupTestServer = async () => {
       body: json === undefined ? undefined : JSON.stringify(json)
     });
 
-    // Nitro puts request.cf on the event context, beside the Cloudflare context
     return handle(
       request,
       cloudflare

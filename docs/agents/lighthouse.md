@@ -59,6 +59,8 @@ Mobile Performance is the score that drops first. Lighthouse's simulated slow ph
 
 The Motion rule: nothing above the fold starts hidden or transparent, because an entrance fade holds back LCP. An element that fades in paints its LCP only when the fade ends.
 
+The font rule: the server preloads only Geist and Geist Pixel Square, in `app/layouts/default.vue`. Pixel labels sit on Buttons above the fold, so they need their font at once. Geist Mono loads when a page needs it.
+
 When mobile Performance drops, look at these, in this order:
 
 1. **The LCP element.** `--performance` names it. If it starts hidden, transparent or waits for JavaScript to show, LCP waits too. The landing's LCP element is its Hero heading.

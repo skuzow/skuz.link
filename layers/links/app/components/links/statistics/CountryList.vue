@@ -3,21 +3,15 @@ import type { CountryClicks } from '#layers/links/shared/domain/click.type';
 import { UNKNOWN_COUNTRY } from '#layers/links/shared/domain/click.country';
 import { countryName } from '#layers/links/app/lib/country';
 
-// below lg, the list shows this many until Show all
 const FOLDED_AFTER = 6;
 
 const props = defineProps<{
-  // most Clicks first, and Unknown last
   countryClicks: CountryClicks[];
-  // the top country's Clicks, which fills a meter
   max: number;
-  // the country the Click list is filtered to, if any
   picked?: string;
-  // the counts are still on their way
   loading?: boolean;
 }>();
 
-// picking the picked country again clears the filter
 defineEmits<{ pick: [country: string] }>();
 
 const hovered = defineModel<string | null>('hovered', { required: true });
@@ -26,7 +20,6 @@ const { locale } = useI18n();
 
 const showAll = shallowRef(false);
 
-// Skeleton rows on a first load, each name its own length
 const SKELETON_NAME_WIDTHS = ['62%', '48%', '55%', '40%', '50%', '36%'];
 
 const rows = computed(() =>
@@ -47,12 +40,9 @@ const rows = computed(() =>
 </script>
 
 <template>
-  <!-- from lg the list fills the column without adding to its height, so
-       the map sets the height and the list scrolls inside it -->
   <div
     class="relative flex min-w-0 flex-col border-t lg:border-t-0 lg:border-l"
   >
-    <!-- not Buttons: there is nothing to pick yet -->
     <ol
       v-if="loading"
       aria-busy="true"
@@ -100,7 +90,6 @@ const rows = computed(() =>
           @pointerenter="hovered = row.country"
           @pointerleave="hovered = null"
         >
-          <!-- lit while its country is picked -->
           <span
             aria-hidden="true"
             :class="[
@@ -119,7 +108,6 @@ const rows = computed(() =>
           <span class="text-foreground font-mono text-[13px]/5 tabular-nums">
             {{ $n(row.clicks) }}
           </span>
-          <!-- the share of the top country, under the name -->
           <span
             v-if="row.share !== null"
             aria-hidden="true"

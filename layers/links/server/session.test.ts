@@ -2,7 +2,6 @@ import type { EventHandlerRequest, H3Event } from 'h3';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setupTestServer } from '~~/server/testing/server';
 
-// sees every Session lookup, so a test can count them or make them all fail
 const sessionLookup = vi.hoisted(() =>
   vi.fn((lookup: () => Promise<unknown>) => lookup())
 );

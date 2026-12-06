@@ -6,9 +6,7 @@ const switchLocalePath = useSwitchLocalePath();
 
 <template>
   <UiDropdownMenu>
-    <!-- outside the Tooltip's root, or the menu anchors to the Tooltip's popper.
-         Its name starts with the locale it shows, for voice control; the
-         Tooltip keeps the label alone -->
+    <!-- why: outside the Tooltip's root, or the menu anchors to the Tooltip's popper -->
     <UiDropdownMenuTrigger as-child>
       <SharedIconButton
         :label="$t('nav.header.lang.button')"

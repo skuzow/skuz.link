@@ -1,8 +1,5 @@
-// daily at 03:00 UTC; Nitro runs a task only when the Cron Trigger that fires
-// carries exactly its schedule, so both come from this one value
-const SESSION_PURGE_CRON = '0 3 * * *';
+import { cronTaskConfig } from '../base/server/platform/cronTask';
 
-// https://nuxt.com/docs/guide/going-further/layers
 export default defineNuxtConfig({
   i18n: {
     locales: [
@@ -17,20 +14,5 @@ export default defineNuxtConfig({
     ]
   },
 
-  nitro: {
-    experimental: {
-      tasks: true
-    },
-    scheduledTasks: {
-      [SESSION_PURGE_CRON]: ['auth:purge-sessions']
-    },
-    // merged into the Worker's generated wrangler.json with wrangler.jsonc
-    cloudflare: {
-      wrangler: {
-        triggers: {
-          crons: [SESSION_PURGE_CRON]
-        }
-      }
-    }
-  }
+  nitro: cronTaskConfig('0 3 * * *', 'auth:purge-sessions')
 });

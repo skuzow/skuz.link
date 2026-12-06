@@ -3,12 +3,9 @@ import { toast } from 'vue-sonner';
 
 import { normalizeLinkSlug } from '#layers/links/shared/domain/link.schema';
 
-// the key the app holds the Links list under
 const LINKS_KEY = 'links';
 
-// a Link from the Links list the app holds, if the Links page loaded it. It
-// is read once and registers nothing, so the list still goes with the Links
-// page and loads fresh when that page opens again
+// why: reading the payload, unlike useNuxtData, registers nothing, so the Links list still leaves with the Links page and loads fresh next time
 export const findHeldLink = (id: string): Link | undefined => {
   const links = useNuxtApp().payload.data[LINKS_KEY] as Link[] | undefined;
 

@@ -1,8 +1,5 @@
 import { typedLinkSlug } from '#layers/links/shared/domain/link.schema';
 
-// A typed Slug field's input handler: the field keeps only what a Slug can
-// hold, and the caret stays where it was. The kept text goes back through the
-// field's own input, so v-model takes it
 export const keepTypedSlug = (event: Event) => {
   const field = event.target as HTMLInputElement;
   const kept = typedLinkSlug(field.value);
@@ -13,5 +10,6 @@ export const keepTypedSlug = (event: Event) => {
   ).length;
   field.value = kept;
   field.setSelectionRange(caret, caret);
+  // why: setting value fires no input event, so v-model would miss the kept text
   field.dispatchEvent(new Event('input'));
 };

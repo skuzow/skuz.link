@@ -3,8 +3,6 @@ import { LinkNotFoundError } from '#layers/links/shared/domain/link.error';
 import type LinkRepository from '#layers/links/server/infrastructure/link.repository';
 import type LinkRedirectCache from '#layers/links/server/infrastructure/link-redirect-cache';
 
-// every write purges the cached Redirects of the Slugs it touches, so a
-// Short URL never keeps serving a stale Redirect URL or a stale miss
 class LinkService {
   constructor(
     private readonly repository: LinkRepository,
@@ -15,7 +13,6 @@ class LinkService {
     return this.repository.findAllByUserId(ownerId);
   }
 
-  // also throws for another User's Link, so a Link's existence never leaks
   async findOwned(ownerId: string, id: string): Promise<Link> {
     const link = await this.repository.findOwnedById(id, ownerId);
 

@@ -5,12 +5,9 @@ import { countryName } from '#layers/links/app/lib/country';
 import { mapLegend, mapStepOpacity } from '#layers/links/app/lib/worldMap';
 
 const props = defineProps<{
-  // Unknown has no dots, so it never shows here
   countryClicks: CountryClicks[];
   max: number;
-  // the country the Click list is filtered to, if any
   picked?: string;
-  // the counts are still on their way, so there are no steps to show
   loading?: boolean;
 }>();
 
@@ -25,7 +22,6 @@ const counts = computed(
     new Map(props.countryClicks.map(({ country, clicks }) => [country, clicks]))
 );
 
-// a hovered or picked country is drawn in full
 const highlighted = computed(() =>
   [hovered.value, props.picked].filter((code) => code != null)
 );
@@ -38,8 +34,6 @@ const legend = computed(() =>
 );
 
 const mapElement = useTemplateRef('mapElement');
-// the country under the pointer on the map, which alone shows the Tooltip;
-// hovering a row in the list only lights its dots
 const pointed = shallowRef<{ code: string; x: number; y: number } | null>(null);
 
 const tip = computed(() => {
@@ -54,7 +48,6 @@ const tip = computed(() => {
   );
 });
 
-// beside the pointer, on its left in the map's right half
 const tipStyle = computed(() => {
   const { x = 0, y = 0 } = pointed.value ?? {};
   const width = mapElement.value?.clientWidth ?? 0;
@@ -64,8 +57,6 @@ const tipStyle = computed(() => {
     : { left: `${x + 14}px`, top: `${y + 14}px` };
 });
 
-// a country's dots, and the gaps between them, answer for the country;
-// land with no Clicks answers for none
 const litCountryAt = (event: Event): string | null => {
   const target = event.target instanceof Element ? event.target : null;
   const code = target?.closest('[data-country]')?.getAttribute('data-country');
@@ -87,7 +78,6 @@ const point = (event: PointerEvent) => {
   hovered.value = pointed.value?.code ?? null;
 };
 
-// the country list beside the map is the keyboard's way to pick
 const mapSvg = useTemplateRef('mapSvg');
 useEventListener(
   () => mapSvg.value?.$el,
@@ -106,8 +96,7 @@ const leave = () => {
 
 <template>
   <div ref="mapElement" class="relative px-4 pt-5 pb-4">
-    <!-- the transparent stroke fills the gaps between a country's dots, so
-         the pointer never falls through them -->
+    <!-- why: SVG hit-testing skips the gaps between a country's dots, so a transparent stroke fills them -->
     <LinksDotMap
       ref="mapSvg"
       :label="$t('links.statistics.countries.map')"
@@ -120,7 +109,6 @@ const leave = () => {
       @pointerleave="leave"
     />
 
-    <!-- the legend's empty line, until the counts land -->
     <div v-if="loading" class="mt-4 h-[11px]" />
     <ul
       v-else

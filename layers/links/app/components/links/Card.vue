@@ -20,7 +20,6 @@ const emit = defineEmits<{
 const { copyShortUrl } = useLinkCopy();
 
 const shortPath = computed(() => `/${props.link.slug}`);
-// links, not events, so the Spanish card opens the Spanish Statistics
 const statisticsPath = computed(() => `${LINKS_ROUTE}/${props.link.id}`);
 const hueStyle = computed(() => linkHueStyle(props.link.slug));
 </script>
@@ -34,7 +33,7 @@ const hueStyle = computed(() => linkHueStyle(props.link.slug));
       </span>
       <UiCardAction class="-mr-3 items-stretch self-stretch">
         <UiDropdownMenu>
-          <!-- outside the Tooltip's root, or the menu anchors to the Tooltip's popper -->
+          <!-- why: inside the Tooltip's root, reka-ui anchors the menu to the Tooltip's popper -->
           <UiDropdownMenuTrigger as-child>
             <SharedIconButton
               :label="$t('links.actions')"

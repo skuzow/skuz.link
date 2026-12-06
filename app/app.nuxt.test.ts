@@ -9,6 +9,8 @@ import {
   openMenu
 } from '@/testing/headerMenu';
 import App from './app.vue';
+import { stubBetterAuthFetch } from '#layers/auth/app/testing/betterAuthFetch';
+import { unmountAndClearBody } from '#layers/base/app/testing/teardown';
 
 let mounted: Awaited<ReturnType<typeof mountSuspended>> | undefined;
 
@@ -41,7 +43,6 @@ const headings = () =>
 
 const mainText = () => document.body.querySelector('main')?.textContent ?? '';
 
-// a link in the page's text, past the switcher and the index
 const mainLink = (label: string) =>
   [...(document.body.querySelector('main')?.querySelectorAll('a') ?? [])]
     .find(
@@ -56,7 +57,6 @@ const landmarkName = (element: Element) =>
     .getElementById(element.getAttribute('aria-labelledby') ?? '')
     ?.textContent?.trim();
 
-// a navigation landmark, found by its name like a screen reader
 const navigation = (name: string) => {
   const index = [...document.body.querySelectorAll('nav')].find(
     (element) => landmarkName(element) === name
@@ -66,7 +66,6 @@ const navigation = (name: string) => {
   return index;
 };
 
-// the switcher's links as their label, where they go and whether it's the current page
 const switcherLinks = (name: string) =>
   [...navigation(name).querySelectorAll('a')].map((link) => [
     link.textContent?.trim(),
@@ -74,7 +73,6 @@ const switcherLinks = (name: string) =>
     link.getAttribute('aria-current')
   ]);
 
-// each entry as its number, its title and where it links
 const pageIndexEntries = (name: string) =>
   [...navigation(name).querySelectorAll('ol > li > a')].map((link) => [
     link.firstElementChild?.textContent?.trim(),
@@ -83,17 +81,12 @@ const pageIndexEntries = (name: string) =>
   ]);
 
 beforeEach(() => {
-  // better-auth calls fetch on an absolute URL, which registerEndpoint misses
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
-    Response.json({})
-  );
+  stubBetterAuthFetch();
 });
 
 afterEach(() => {
-  // unmount before clearing the body, or Vue patches the cleared body
-  mounted?.unmount();
+  unmountAndClearBody(mounted);
   vi.restoreAllMocks();
-  document.body.innerHTML = '';
   useColorMode().preference = 'light';
   useState('auth:session').value = null;
   useState('auth:user').value = null;
@@ -480,7 +473,6 @@ describe('privacy policy', () => {
 });
 
 describe('legal documents switcher', () => {
-  // each Legal document as its title and its path, in the footer's order
   type Documents = [title: string, path: string][];
 
   const english: Documents = [
@@ -524,7 +516,6 @@ describe('legal documents switcher', () => {
 });
 
 describe('legal document index fold', () => {
-  // the phone row: a disclosure whose summary reads as the index's name
   const indexFold = (name: string) =>
     [...navigation(name).querySelectorAll('details')].find(
       (element) =>
@@ -568,14 +559,13 @@ describe('legal document lit index entry', () => {
       .filter((link) => link.getAttribute('aria-current') === 'true')
       .map(entryTitle);
 
-  // happy-dom sends the hashchange events queued so far together, after a timer
+  // why: happy-dom sends the hashchange events queued so far together, after a timer
   const nextHashChange = () =>
     new Promise((resolve) =>
       window.addEventListener('hashchange', resolve, { once: true })
     );
 
   afterEach(() => {
-    // the next test starts with no section in the address
     window.history.replaceState(null, '', window.location.pathname);
   });
 
@@ -585,8 +575,7 @@ describe('legal document lit index entry', () => {
     expect(currentEntries()).toEqual(['Minimum age']);
   });
 
-  // happy-dom lays nothing out, so every page sits at its end, like jumps to
-  // the last two sections of the Privacy policy on a desktop screen
+  // why: happy-dom lays nothing out, so every page sits at its end
   it('follows Back between two jumps at the end of the page', async () => {
     await mountApp('/privacy');
 
@@ -596,7 +585,6 @@ describe('legal document lit index entry', () => {
     await clicks;
     expect(currentEntries()).toEqual(['Changes']);
 
-    // only Back's own event is left to move the lit entry
     const back = nextHashChange();
     window.history.back();
     await back;

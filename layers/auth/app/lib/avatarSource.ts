@@ -1,5 +1,5 @@
 const isOnGoogle = (image: string) => {
-  // not URL.canParse, which older Safari lacks and would throw while rendering
+  // why: not URL.canParse, which older Safari lacks and would throw while rendering
   let hostname: string;
   try {
     ({ hostname } = new URL(image));
@@ -12,8 +12,6 @@ const isOnGoogle = (image: string) => {
   );
 };
 
-// Google gives a 96px picture by default, which blurs at Settings' 88px
-// Avatar on a 2x screen, so ask it for twice that
 export function avatarSource(image: string): string;
 export function avatarSource(
   image: string | null | undefined

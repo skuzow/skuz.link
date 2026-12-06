@@ -7,7 +7,6 @@ import ClickRepository from '#layers/links/server/infrastructure/click.repositor
 import LinkRedirectCache from '#layers/links/server/infrastructure/link-redirect-cache';
 import LinkRepository from '#layers/links/server/infrastructure/link.repository';
 
-// built per request: the D1 binding and the origin come from the request
 const useAdapters = async (event: H3Event<EventHandlerRequest>) => {
   const db = await useDB(event);
 

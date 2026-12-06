@@ -12,7 +12,6 @@
       </div>
     </div>
 
-    <!-- the ghost Button's text lines up with the row's: its padding and border -->
     <div class="-ml-[11px] shrink-0 sm:ml-0">
       <slot name="action" />
     </div>

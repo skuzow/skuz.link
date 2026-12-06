@@ -13,3 +13,9 @@ The artifact is private to the person who runs skuz.link and opens only with the
 ## Change it
 
 A visual change goes into the artifact first and then into code. So does anything that fails once built, such as a contrast that doesn't hold or a layout that breaks on a phone. Never let the code carry a look the artifact doesn't describe.
+
+Style components with Tailwind classes, and put shared CSS in a `.css` file. Vue `<style>` blocks fail `pnpm lint` (ADR-0008).
+
+## Contrast limits
+
+The Link hue's chip wash, `--signal-wash` in the `link-hue` utility of `layers/base/app/assets/css/tailwind.css`, stays at 6% in the light theme. Above 6%, the chip's text in lime, coral, mint and gold fails 4.5:1 contrast.

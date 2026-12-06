@@ -7,10 +7,8 @@ import {
 import { LANDING_PLATE_SLUG } from '@/constants/landing.constant';
 import { keepTypedSlug } from '@/lib/keepTypedSlug';
 
-// nothing typed here is checked, stored or sent
 const typed = shallowRef(LANDING_PLATE_SLUG);
 
-// an empty field shows the Slug it started with
 const slug = computed(() => typed.value || LANDING_PLATE_SLUG);
 const mark = computed(() => slugMark(slug.value));
 const hue = computed(() => mark.value.hue.replace(/^hue-/, ''));
@@ -60,7 +58,6 @@ const hueStyle = computed(() => linkHueStyle(slug.value));
         </div>
       </div>
 
-      <!-- the mark's hue lit among all eight; the line above already names it -->
       <div aria-hidden="true" class="grid grid-cols-4 gap-2 sm:grid-cols-8">
         <span
           v-for="name in SLUG_MARK_HUES"

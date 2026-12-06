@@ -3,7 +3,6 @@ import { setupLandingPage } from '@/testing/landing';
 
 const { mountLanding } = setupLandingPage();
 
-// an entrance fade holds back LCP until it ends, so nothing on the landing has one
 const ENTRANCE_ANIMATION = /\b(animate-in|fade-in|slide-in-from-\S+)\b/;
 
 describe('landing', () => {

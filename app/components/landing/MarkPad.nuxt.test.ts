@@ -13,10 +13,8 @@ const field = () => {
   return input;
 };
 
-// the browser puts the text in the field, then reports the input
 const type = (text: string) => new DOMWrapper(field()).setValue(text);
 
-// what the panel names: the Slug it draws, then its hue and cell count
 const named = () => markRow().textContent ?? '';
 
 describe('Try a Slug', () => {

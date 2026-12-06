@@ -9,6 +9,6 @@ const { locale } = useI18n();
 </script>
 
 <template>
-  <!-- not d(): the Worker formats in UTC, so a Link created near midnight would fail hydration -->
+  <!-- why: d() formats in the Worker's UTC, so a Link created near midnight would fail hydration -->
   <NuxtTime :datetime="date" :locale="locale" date-style="medium" />
 </template>

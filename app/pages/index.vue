@@ -8,7 +8,6 @@ seoMeta({
   description: $t('landing.subline')
 });
 
-// tells search engines the site's name, inline so the page loads nothing more
 useHead({
   script: [
     {
@@ -17,7 +16,6 @@ useHead({
         '@context': 'https://schema.org',
         '@type': 'WebSite',
         name: SITE_NAME,
-        // URL gives it its trailing slash: https://skuz.link/
         url: new URL(SITE_URL).href
       })
     }

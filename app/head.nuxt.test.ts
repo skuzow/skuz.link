@@ -11,14 +11,12 @@ import {
 } from '@/testing/head';
 import { icoImageSizes, pngSize, publicFile } from '@/testing/iconFiles';
 import App from './app.vue';
+import { stubBetterAuthFetch } from '#layers/auth/app/testing/betterAuthFetch';
 
 let mounted: Awaited<ReturnType<typeof mountSuspended>> | undefined;
 
 beforeEach(() => {
-  // better-auth calls fetch on an absolute URL, which registerEndpoint misses
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
-    Response.json({})
-  );
+  stubBetterAuthFetch();
 });
 
 afterEach(() => {
@@ -32,7 +30,6 @@ const mountApp = async (route: string) => {
   mounted = await mountSuspended(App, { route, attachTo: document.body });
 };
 
-// each public page as its English and its Spanish address
 const pages = [
   ['/', '/es'],
   ['/login', '/es/login'],
@@ -131,7 +128,6 @@ describe('page head', () => {
   );
 });
 
-// each icon file the head links, and what its header must hold
 const iconFiles = [
   [
     '/favicon.ico',
@@ -164,7 +160,6 @@ describe('icon files', () => {
   });
 });
 
-// each public page's title in its English and its Spanish address
 const titles = [
   ['/', 'skuz.link - URL shortener'],
   ['/es', 'skuz.link - Acortador de URLs'],

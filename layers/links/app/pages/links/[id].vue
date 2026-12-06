@@ -26,11 +26,8 @@ const {
   refreshes
 } = await useLinkStatistics(String(route.params.id));
 
-// after the await, so the interval stops with the page; it waits for the
-// first figures and Clicks
 const { isPaused } = useLiveRefresh(refresh, () => !isFirstLoading.value);
 
-// the Short URL once there is a Link to name it
 seoMeta({
   title: () =>
     link.value

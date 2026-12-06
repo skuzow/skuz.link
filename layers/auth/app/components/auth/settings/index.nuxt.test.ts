@@ -2,6 +2,8 @@ import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AuthSettings from './index.vue';
 
+import { stubBetterAuthFetch } from '#layers/auth/app/testing/betterAuthFetch';
+
 const CURRENT_TOKEN = 'current-token';
 
 const session = (token: string, device: string) => ({
@@ -28,15 +30,12 @@ let sessions: ReturnType<typeof session>[] = [];
 
 let accounts: ReturnType<typeof account>[] = [];
 
-// while set, the Sessions list doesn't answer until it settles
 let sessionsHeld: Promise<void> | undefined;
 
 let sessionsRequests = 0;
 
-// while set, the Connected accounts list doesn't answer until it settles
 let accountsHeld: Promise<void> | undefined;
 
-// how a list fails: its request throws, or better-auth answers with an error
 type Failure = 'request' | 'answer' | undefined;
 
 let sessionsFailure: Failure;
@@ -52,7 +51,6 @@ const failedAnswer = (failure: Failure) => {
   );
 };
 
-// a promise to hold a list with, and the function that settles it
 const hold = () => {
   let settle = () => {};
   const held = new Promise<void>((resolve) => (settle = resolve));
@@ -99,7 +97,6 @@ const row = (text: string) =>
 const panelHeading = (section: HTMLElement) =>
   document.getElementById(section.getAttribute('aria-labelledby') ?? '');
 
-// a panel is a section named by its heading
 const panel = (name: string) =>
   vi.waitFor(() => {
     const found = [...document.body.querySelectorAll('section')].find(
@@ -110,7 +107,6 @@ const panel = (name: string) =>
     return found;
   });
 
-// what the panel's strip reads after its heading
 const panelCount = (section: HTMLElement) =>
   panelHeading(section)?.nextElementSibling?.textContent?.trim();
 
@@ -126,7 +122,6 @@ const panelWithRows = async (name: string, rows: number) => {
   return found;
 };
 
-// the field its Name label points at
 const nameField = (section: HTMLElement) =>
   vi.waitFor(() => {
     const label = [...section.querySelectorAll('label')].find(
@@ -140,8 +135,8 @@ const nameField = (section: HTMLElement) =>
     return found;
   });
 
-// longer than the 5ms vee-validate debounces its validation by
-const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+const waitPastValidationDebounce = () =>
+  new Promise((resolve) => setTimeout(resolve, 20));
 
 beforeEach(() => {
   accounts = [];
@@ -156,53 +151,46 @@ beforeEach(() => {
     session('other-token', 'iPhone; CPU iPhone OS 18_0 like Mac OS X')
   ];
 
-  // better-auth calls fetch on an absolute URL, which registerEndpoint misses
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const { pathname } = new URL(new Request(input, init).url);
-
-    if (pathname === '/api/auth/list-sessions') {
+  stubBetterAuthFetch({
+    '/api/auth/list-sessions': async () => {
       sessionsRequests++;
       await sessionsHeld;
 
       return sessionsFailure
         ? failedAnswer(sessionsFailure)
         : Response.json(sessions);
-    }
-
-    if (pathname === '/api/auth/revoke-session') {
-      const { token } = JSON.parse(String(init?.body));
+    },
+    '/api/auth/revoke-session': async (request) => {
+      const { token } = (await request.json()) as { token: string };
       sessions = sessions.filter((listed) => listed.token !== token);
 
       return Response.json({ status: true });
-    }
-
-    if (pathname === '/api/auth/update-user') {
-      updatedNames.push(JSON.parse(String(init?.body)).name);
+    },
+    '/api/auth/update-user': async (request) => {
+      updatedNames.push(((await request.json()) as { name: string }).name);
 
       return Response.json({ status: true });
-    }
-
-    if (pathname === '/api/auth/list-accounts') {
+    },
+    '/api/auth/list-accounts': async () => {
       await accountsHeld;
 
       return accountsFailure
         ? failedAnswer(accountsFailure)
         : Response.json(accounts);
-    }
-
-    if (pathname === '/api/auth/unlink-account') {
-      const { accountId } = JSON.parse(String(init?.body));
+    },
+    '/api/auth/unlink-account': async (request) => {
+      const { accountId } = (await request.json()) as {
+        accountId: string;
+      };
       accounts = accounts.filter((listed) => listed.id !== accountId);
 
       return Response.json({ status: true });
     }
-
-    return Response.json({});
   });
 });
 
 afterEach(() => {
-  // unmount before wiping, or clearNuxtData re-renders a removed tree
+  // why: clearNuxtData re-renders a mounted tree, so unmount before wiping
   mounted?.unmount();
   vi.restoreAllMocks();
   clearNuxtData();
@@ -323,7 +311,6 @@ describe('AuthSettings', () => {
 
     const profilePanel = await panel('Profile');
 
-    // the Avatar's fallback shows the User's initials
     await vi.waitFor(() => expect(profilePanel.textContent).toContain('AD'));
 
     button('Update profile').click();
@@ -362,11 +349,10 @@ describe('AuthSettings', () => {
     button('Update profile').click();
     const name = await nameField(profilePanel);
 
-    // pressing Cancel takes focus off Name before its click lands
     await vi.waitFor(() => expect(document.activeElement).toBe(name));
     button('Cancel').focus();
 
-    await settle();
+    await waitPastValidationDebounce();
 
     expect(profilePanel.textContent).not.toContain('Name is required');
     expect(name.getAttribute('aria-invalid')).toBe('false');
@@ -496,7 +482,6 @@ describe('AuthSettings', () => {
 
     tryAgain.click();
 
-    // Try again shows its loader while the sentence stays
     await vi.waitFor(() => {
       if (sessionsRequests !== 2) throw new Error('Sessions not reloading');
       expect(tryAgain.getAttribute('aria-busy')).toBe('true');

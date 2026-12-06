@@ -14,7 +14,6 @@ import {
             <UiSkeleton class="h-2.5 w-16" />
           </UiCardHeader>
           <UiCardContent class="flex-row items-center gap-5">
-            <!-- as tall as the Slug and Redirect URL, so the page doesn't shift -->
             <div
               class="flex h-[58px] min-w-0 flex-1 flex-col justify-center gap-2"
             >

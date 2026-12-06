@@ -5,9 +5,7 @@ import InfoIcon from '~icons/pixelarticons/circle-info';
 
 interface Props {
   title: string;
-  // the date the text takes effect, as YYYY-MM-DD
   updated: string;
-  // each locale's compiled Markdown body and its numbered sections
   content: Record<string, LegalDocumentLocale>;
 }
 
@@ -25,7 +23,6 @@ const { litId, jumpTo } = useLitSection(() =>
   sections.value.map((section) => section.id)
 );
 
-// in the footer's order
 const documents = computed(() =>
   [
     { to: '/legal-notice', title: 'legal.legalNotice.title' },
@@ -41,8 +38,6 @@ const documents = computed(() =>
 
 <template>
   <nav :aria-label="$t('legal.documents')" class="mb-12">
-    <!-- below 360px "PRIVACIDAD" is wider than a third of the screen, so the
-         links stack; from sm the row is only as wide as its labels -->
     <ul
       class="grid grid-cols-3 border max-[360px]:grid-cols-1 sm:inline-grid sm:grid-cols-[repeat(3,auto)]"
     >
@@ -61,7 +56,6 @@ const documents = computed(() =>
               : 'text-muted-foreground hover:bg-accent hover:text-foreground'
           ]"
         >
-          <!-- the lit LED glows in dark only, like every LED -->
           <span
             aria-hidden="true"
             :class="[
@@ -77,8 +71,6 @@ const documents = computed(() =>
     </ul>
   </nav>
 
-  <!-- left-aligned: the text holds to measure and the rest of the row stays empty.
-       From lg the index takes the left column; the markup keeps the title first -->
   <article
     class="grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[224px_minmax(0,1fr)] lg:gap-x-20"
   >
@@ -95,14 +87,13 @@ const documents = computed(() =>
         class="type-chip text-faint-foreground"
       >
         <template #date>
-          <!-- UTC, or a reader west of it would see the day before -->
+          <!-- why: UTC, or a reader west of it would see the day before -->
           <time :datetime="updated">
             {{ $d(new Date(updated), { dateStyle: 'long', timeZone: 'UTC' }) }}
           </time>
         </template>
       </i18n-t>
 
-      <!-- the Spanish text prevails, so every other language says so -->
       <p
         v-if="locale !== 'es'"
         class="bg-card type-small text-muted-foreground mt-3 flex items-start gap-2 border px-4 py-3"
@@ -115,14 +106,10 @@ const documents = computed(() =>
       </p>
     </header>
 
-    <!-- from lg the list sticks 88px from the top, under the Header: 84px plus
-         the padding, which keeps focus rings unclipped when a window shorter
-         than the list makes it scroll inside itself -->
     <nav
       :aria-labelledby="indexLabelId"
       class="mt-8 lg:sticky lg:top-21 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:-mx-1 lg:mt-0 lg:max-h-[calc(100dvh-108px)] lg:self-start lg:overflow-y-auto lg:overscroll-contain lg:p-1"
     >
-      <!-- names the nav at every width, but shows only from lg -->
       <span
         :id="indexLabelId"
         class="type-eyebrow text-faint-foreground mb-3 hidden lg:block"
@@ -130,11 +117,7 @@ const documents = computed(() =>
         {{ $t('legal.index') }}
       </span>
 
-      <!-- below lg the index folds into this row. The disclosure holds only its
-           summary, and the sibling rule shows the list after it while open, so
-           it works before hydration with no ::details-content support; it
-           starts closed and remembers nothing. From lg it hides and the list
-           shows whatever state it was left in -->
+      <!-- why: the list is the disclosure's sibling, shown by a peer rule, so the fold works before hydration and without ::details-content support -->
       <details class="peer lg:hidden">
         <summary
           class="text-muted-foreground hover:text-foreground focus-visible:outline-ring flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 border-y transition-colors duration-120 focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden"
@@ -152,7 +135,6 @@ const documents = computed(() =>
       <ol
         class="hidden border-l max-lg:peer-open:mt-3 max-lg:peer-open:block lg:block"
       >
-        <!-- the section being read is current: it wins over hover -->
         <li v-for="section in sections" :key="section.id">
           <a
             :href="`#${section.id}`"

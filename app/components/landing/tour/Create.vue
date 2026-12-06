@@ -6,20 +6,16 @@ import PlusIcon from '~icons/pixelarticons/plus';
 
 defineProps<{ frame: TourCreateFrame }>();
 
-// the pictured fields copy UiInputGroup and UiInput, without an input
 const FIELD_CLASS =
   'chamfer type-code h-control-md relative flex w-full min-w-0 items-stretch border border-(--cut-edge) [--cut-edge:var(--input)]';
-// the solid ring of a focused field, which drops the cut
 const FOCUS_CLASS =
   'outline-ring outline-2 outline-offset-2 [clip-path:none] after:hidden';
 </script>
 
 <template>
-  <!-- a picture: nothing in it takes focus or answers the pointer -->
   <div
     class="grid items-center gap-8 px-4 py-5 md:min-h-[420px] md:p-8 lg:grid-cols-[minmax(0,440px)_minmax(0,1fr)]"
   >
-    <!-- the Create link Dialog, on popover because it floats in the app -->
     <div
       class="bg-popover text-popover-foreground border-border-strong shadow-popover pointer-events-none flex w-full max-w-[440px] flex-col gap-6 border p-6"
     >
@@ -87,7 +83,6 @@ const FOCUS_CLASS =
       </div>
     </div>
 
-    <!-- the Slug mark, redrawn on each keystroke, over the Short URL -->
     <div
       class="flex min-w-0 flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-6"
     >

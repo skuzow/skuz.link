@@ -30,7 +30,6 @@ seoMeta({
       <AuthProviderButtons />
     </div>
 
-    <!-- signing in accepts the Terms of use; nothing stores the acceptance -->
     <i18n-t
       keypath="login.acceptance"
       tag="p"

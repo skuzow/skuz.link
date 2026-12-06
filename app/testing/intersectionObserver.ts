@@ -1,11 +1,6 @@
 import { afterEach, beforeEach, vi } from 'vitest';
 
-/**
- * Stands in for IntersectionObserver, which happy-dom leaves as an empty stub
- * that never reports. Every observed element starts off screen until a test
- * scrolls something into view. Call it at a test file's top level: each test
- * gets a fresh stub, and happy-dom's comes back after it.
- */
+// why: happy-dom's IntersectionObserver is an empty stub that never reports
 export const setupFakeIntersectionObserver = () => {
   const observers = new Set<FakeIntersectionObserver>();
 
@@ -68,7 +63,6 @@ export const setupFakeIntersectionObserver = () => {
     vi.unstubAllGlobals();
   });
 
-  // an observed element meets the view when it holds the element, or sits in it
   const setOnScreen = (element: Element, isIntersecting: boolean) => {
     for (const observer of [...observers])
       observer.report(
@@ -80,9 +74,7 @@ export const setupFakeIntersectionObserver = () => {
   };
 
   return {
-    /** Scrolls element into view, with everything around and inside it. */
     scrollIntoView: (element: Element) => setOnScreen(element, true),
-    /** Scrolls element out of view, with everything around and inside it. */
     scrollOutOfView: (element: Element) => setOnScreen(element, false)
   };
 };

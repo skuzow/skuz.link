@@ -7,7 +7,6 @@ import { LANDING_PLATE_SLUG } from '@/constants/landing.constant';
 import { STATISTICS_CLICK_EVERY, sampleStatistics } from '@/lib/landingDemo';
 
 const range = shallowRef<ClickRange>(CLICK_RANGE_DEFAULT);
-// the sample Clicks that have arrived since the page opened
 const arrived = shallowRef(0);
 const isPaused = shallowRef(false);
 
@@ -24,12 +23,10 @@ watch(mayRun, (run) => (run ? resume() : pause()));
 
 const statistics = computed(() => sampleStatistics(range.value, arrived.value));
 
-// the country with the most Clicks lights the map's top step
 const topCountryClicks = computed(
   () => statistics.value.countryClicks[0]?.clicks ?? 0
 );
 
-// the panel takes github's hue, as the Statistics page takes its Link's
 const hueStyle = linkHueStyle(LANDING_PLATE_SLUG);
 </script>
 
@@ -40,7 +37,6 @@ const hueStyle = linkHueStyle(LANDING_PLATE_SLUG);
       <span class="type-eyebrow text-faint-foreground">
         {{ $t('landing.example') }}
       </span>
-      <!-- each arrival blinks Live's LED; paused, it goes dark -->
       <LinksStatisticsLive :paused="isPaused" :refreshes="arrived" />
       <LandingDemoPause
         :paused="isPaused"
@@ -65,7 +61,6 @@ const hueStyle = linkHueStyle(LANDING_PLATE_SLUG);
       class="border-t-0 border-b"
     />
 
-    <!-- the plain map: nothing to hover or pick -->
     <div class="p-5">
       <LinksDotMap
         :label="$t('landing.tour.map')"

@@ -1,4 +1,4 @@
-<!-- eslint-disable vue/require-default-prop -->
+<!-- eslint-disable vue/require-default-prop -- an unset optional prop stays undefined on purpose -->
 <script lang="ts" setup>
 import { type IconVariants, iconVariants } from '.';
 

@@ -17,16 +17,12 @@ import SlidersIcon from '~icons/pixelarticons/sliders';
       </UiDialogClose>
     </UiDialogHeader>
 
-    <!--
-      From lg the middle row fills the height but never shrinks below what Connected accounts needs.
-      Sessions adds no height of its own (size containment), so only its rows scroll. When the left
-      column doesn't fit, as in a short window, the whole grid scrolls instead.
-    -->
     <div
       class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 lg:grid lg:grid-cols-[360px_minmax(0,1fr)] lg:grid-rows-[auto_minmax(min-content,1fr)_auto]"
     >
       <AuthSettingsProfile class="lg:col-start-1 lg:row-start-1" />
 
+      <!-- why: size containment gives Sessions no height of its own, so only its rows scroll -->
       <AuthSettingsSessions
         class="lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:[contain:size]"
       />

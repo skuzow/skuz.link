@@ -55,9 +55,10 @@ const listClicksPage = async (
 const listClicks = async (id: string, headers = alice.headers, query = '') =>
   (await listClicksPage(id, headers, query)).clicks;
 
-// a test request sends no user agent, so the Click it records is a Bot's
-const listRecorded = (id: string, headers = alice.headers) =>
-  listClicks(id, headers, '?bots=true');
+const listClicksOfUserAgentlessBotRequests = (
+  id: string,
+  headers = alice.headers
+) => listClicks(id, headers, '?bots=true');
 
 const getStatistics = async (id: string, query = '') => {
   const response = await server.fetch(`/api/links/${id}/statistics${query}`, {
@@ -70,7 +71,7 @@ const getStatistics = async (id: string, query = '') => {
 
 type ClickSeed = Partial<typeof clicks.$inferInsert> & { age: number };
 
-// one statement per row, because D1 caps the parameters of a statement
+// why: D1 caps the bound parameters of one statement, so each row gets its own
 const seedClicks = async (
   linkId: string,
   seeds: ClickSeed[],
@@ -101,7 +102,7 @@ describe('recording a Click', () => {
 
     expect(response.status).toBe(302);
 
-    const listed = await listRecorded(link.id);
+    const listed = await listClicksOfUserAgentlessBotRequests(link.id);
     expect(listed).toHaveLength(1);
     expect(listed[0]).toMatchObject(MADRID);
 
@@ -118,7 +119,6 @@ describe('recording a Click', () => {
     await server.fetch('/cached', { cf: MADRID });
     await server.flush();
 
-    // a cached Redirect still answers with the old Redirect URL
     await server.db
       .update(links)
       .set({ redirectUrl: 'https://example.com/changed' })
@@ -131,7 +131,7 @@ describe('recording a Click', () => {
 
     expect(response.headers.get('location')).toBe(link.redirectUrl);
 
-    const listed = await listRecorded(link.id);
+    const listed = await listClicksOfUserAgentlessBotRequests(link.id);
     expect(listed.map((click) => click.city)).toEqual(['Paris', 'Madrid']);
     expect((await getLink(link.id)).clicks).toBe(2);
   });
@@ -146,7 +146,7 @@ describe('recording a Click', () => {
     await server.flush();
 
     expect(response.status).toBe(302);
-    expect(await listRecorded(link.id)).toEqual([]);
+    expect(await listClicksOfUserAgentlessBotRequests(link.id)).toEqual([]);
     expect((await getLink(link.id)).clicks).toBe(0);
   });
 
@@ -180,7 +180,9 @@ describe('recording a Click', () => {
     });
     await server.flush();
 
-    const listed = JSON.stringify(await listRecorded(link.id));
+    const listed = JSON.stringify(
+      await listClicksOfUserAgentlessBotRequests(link.id)
+    );
     const rows = JSON.stringify(
       await server.db.select().from(clicks).where(eq(clicks.linkId, link.id))
     );
@@ -193,7 +195,6 @@ describe('recording a Click', () => {
     }
   });
 
-  // one Short URL per Click, so each case reads its own Click
   const clickWith = async (userAgent: string | null) => {
     const link = await server.createLink(alice.headers, 'client');
 
@@ -202,7 +203,7 @@ describe('recording a Click', () => {
     });
     await server.flush();
 
-    const [click] = await listRecorded(link.id);
+    const [click] = await listClicksOfUserAgentlessBotRequests(link.id);
     return click;
   };
 
@@ -238,14 +239,12 @@ describe('recording a Click', () => {
     ['curl', 'curl/8.4.0', 'curl'],
     ['python-requests', 'python-requests/2.31.0', 'python-requests'],
     [
-      // isbot matches only http inside the comment
-      'Mastodon',
+      'Mastodon, which isbot matches only by http in its comment,',
       'Mastodon/4.2.1 (http.rb/5.1.1; +https://mastodon.social/)',
       'Mastodon'
     ],
     [
-      // isbot matches only inside the URL
-      'Iframely',
+      'Iframely, which isbot matches only inside its URL,',
       'Iframely/1.3.1 (+https://iframely.com/docs/about)',
       'Iframely'
     ],
@@ -307,7 +306,6 @@ describe('recording a Click', () => {
       ['Safari', 'iPadOS', 'Tablet']
     ],
     [
-      // an iPad that asks for the desktop site sends a Mac's user agent
       'an iPad in desktop mode',
       'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15',
       ['Safari', 'macOS', 'Desktop']
@@ -345,7 +343,7 @@ describe('recording a Click', () => {
     });
     await server.flush();
 
-    const [person, bot] = await listRecorded(link.id);
+    const [person, bot] = await listClicksOfUserAgentlessBotRequests(link.id);
     expect(bot).toMatchObject({ bot: true });
     expect(bot?.botName).toBe('x'.repeat(128));
 
@@ -386,7 +384,9 @@ describe('recording a Click', () => {
     });
     await server.flush();
 
-    expect(await listRecorded(link.id)).toMatchObject([{ referrer }]);
+    expect(await listClicksOfUserAgentlessBotRequests(link.id)).toMatchObject([
+      { referrer }
+    ]);
   });
 
   it('cuts a Referrer host to a fixed length', async () => {
@@ -398,7 +398,7 @@ describe('recording a Click', () => {
     });
     await server.flush();
 
-    const [click] = await listRecorded(link.id);
+    const [click] = await listClicksOfUserAgentlessBotRequests(link.id);
     expect(click?.referrer).toBe(host.slice(0, 128));
   });
 
@@ -414,9 +414,9 @@ describe('recording a Click', () => {
       await server.fetch('/unknown', { cf });
       await server.flush();
 
-      expect(await listRecorded(link.id)).toMatchObject([
-        { country, region: null, city: null }
-      ]);
+      expect(await listClicksOfUserAgentlessBotRequests(link.id)).toMatchObject(
+        [{ country, region: null, city: null }]
+      );
     }
   );
 });
@@ -430,7 +430,6 @@ describe('GET /api/links/:id/clicks', () => {
       link.id,
       [
         { city: 'old', age: 31 * DAY_MS },
-        // the same millisecond: the later row comes first
         { city: 'same-a', age: MINUTE_MS },
         { city: 'same-b', age: MINUTE_MS },
         ...Array.from({ length: 50 }, (_, index) => ({
@@ -456,7 +455,6 @@ describe('paging', () => {
     const link = await server.createLink(alice.headers, 'paged');
     const now = Date.now();
 
-    // pairs of Clicks share a millisecond, so the id keeps their order
     await seedClicks(
       link.id,
       Array.from({ length: 120 }, (_, index) => ({
@@ -483,7 +481,6 @@ describe('paging', () => {
     ]);
     expect(third.cursor).toBeNull();
 
-    // within a millisecond the later row, c1 after c0, comes first
     const expected = Array.from({ length: 60 }, (_, pair) => [
       `c${pair * 2 + 1}`,
       `c${pair * 2}`
@@ -557,7 +554,6 @@ describe('paging', () => {
 });
 
 describe('after', () => {
-  // what the page sends: the last saved Click it shows
   const afterClick = (click: Click) => String(click.id);
 
   const findShown = async (linkId: string, query = '?bots=true') => {
@@ -578,7 +574,6 @@ describe('after', () => {
       [
         { city: 'older', country: 'ES', age: 20 * MINUTE_MS },
         { city: 'shown', country: 'ES', age: 10 * MINUTE_MS },
-        // the same millisecond, but a later row, so it is newer
         { city: 'same-ms', country: 'ES', age: 10 * MINUTE_MS },
         { city: 'fr-new', country: 'FR', age: 3 * MINUTE_MS },
         { city: 'bot-new', country: 'ES', bot: true, age: 2 * MINUTE_MS },
@@ -612,7 +607,6 @@ describe('after', () => {
       [
         { city: 'older', age: 20 * MINUTE_MS },
         { city: 'shown', age: 10 * MINUTE_MS },
-        // its Redirect started first, but its row came second
         { city: 'late', age: 11 * MINUTE_MS }
       ],
       now
@@ -664,7 +658,6 @@ describe('after', () => {
       ],
       now
     );
-    // past the first page, so found by its country
     const after = afterClick(await findShown(link.id, '?country=FR'));
 
     expect(
@@ -698,8 +691,7 @@ describe('after', () => {
 describe('ranges', () => {
   const HOUR_MS = 60 * MINUTE_MS;
 
-  // either side of where each range starts
-  const AGES: ClickSeed[] = [
+  const AGES_EITHER_SIDE_OF_EACH_RANGE_START: ClickSeed[] = [
     { city: '23 hours', age: 23 * HOUR_MS },
     { city: '25 hours', age: 25 * HOUR_MS },
     { city: '6 days', age: 6 * DAY_MS },
@@ -720,7 +712,7 @@ describe('ranges', () => {
     ['30 days when no range is given', '', MONTH]
   ])('%s counts and lists the same Clicks', async (_, query, cities) => {
     const link = await server.createLink(alice.headers, 'ranges');
-    await seedClicks(link.id, AGES);
+    await seedClicks(link.id, AGES_EITHER_SIDE_OF_EACH_RANGE_START);
     await setClickCount(link.id, 9);
 
     expect(
@@ -756,7 +748,7 @@ describe('ranges', () => {
 });
 
 describe('GET /api/links/:id/statistics', () => {
-  it('counts the Countries without Unknown, and joins XX, T1 and no country as one Unknown', async () => {
+  it('counts the Countries without Unknown, joins XX, T1 and no country as one Unknown, and orders by most Clicks, then code, with Unknown last', async () => {
     const link = await server.createLink(alice.headers, 'countries');
 
     await seedClicks(link.id, [
@@ -772,7 +764,6 @@ describe('GET /api/links/:id/statistics', () => {
     expect(await getStatistics(link.id)).toMatchObject({
       rangeClicks: 7,
       countries: 3,
-      // most Clicks first, then by code, and Unknown last whatever its count
       countryClicks: [
         { country: 'ES', clicks: 2 },
         { country: 'DE', clicks: 1 },
@@ -899,7 +890,6 @@ describe('Bots', () => {
   it('keeps Bots out of every page', async () => {
     const link = await server.createLink(alice.headers, 'bots-paged');
 
-    // a Bot after every person, so a page of 50 people spans 100 Clicks
     await seedClicks(
       link.id,
       Array.from({ length: 120 }, (_, index) => ({
@@ -1081,7 +1071,9 @@ describe('lifecycle', () => {
 
     const second = await server.createLink(bob.headers, 'reused');
 
-    expect(await listRecorded(second.id, bob.headers)).toEqual([]);
+    expect(
+      await listClicksOfUserAgentlessBotRequests(second.id, bob.headers)
+    ).toEqual([]);
     expect((await getLink(second.id, bob.headers)).clicks).toBe(0);
   });
 
@@ -1096,7 +1088,9 @@ describe('lifecycle', () => {
       json: { slug: 'after', redirectUrl: 'https://example.com/after' }
     });
 
-    expect(await listRecorded(link.id)).toMatchObject([MADRID]);
+    expect(await listClicksOfUserAgentlessBotRequests(link.id)).toMatchObject([
+      MADRID
+    ]);
     expect((await getLink(link.id)).clicks).toBe(1);
   });
 });

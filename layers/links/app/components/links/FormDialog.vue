@@ -30,7 +30,6 @@ const hueStyle = computed(() =>
   props.link ? linkHueStyle(props.link.slug) : undefined
 );
 
-// closing mid-save would unmount the form before it handles the response
 const setOpen = (value: boolean) => {
   if (!form.value?.isLoading) open.value = value;
 };

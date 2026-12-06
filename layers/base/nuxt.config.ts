@@ -4,7 +4,6 @@ import tailwindcss from '@tailwindcss/vite';
 
 const currentDir = dirname(fileURLToPath(import.meta.url));
 
-// https://nuxt.com/docs/guide/going-further/layers
 export default defineNuxtConfig({
   css: [join(currentDir, './app/assets/css/tailwind.css')],
   vite: {

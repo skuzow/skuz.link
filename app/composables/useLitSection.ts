@@ -1,11 +1,8 @@
 import type { MaybeRefOrGetter } from 'vue';
 import { litSection } from '~/lib/litSection';
 
-// the line a section heading passes as the reader reaches it: 88px from the
-// top, under the Header
 const READING_LINE = 88;
 
-// the section id in a location hash; a malformed escape stays as it is
 const hashId = (hash: string) => {
   try {
     return decodeURIComponent(hash.slice(1));
@@ -14,15 +11,9 @@ const hashId = (hash: string) => {
   }
 };
 
-// Tracks which of the section headings with these ids the reader is in, on the
-// client only. A jump (jumpTo on an index click, or a #section in the address
-// on load or after Back and Forward) lights the chosen section until the
-// reader scrolls. Stores nothing.
 export const useLitSection = (ids: MaybeRefOrGetter<string[]>) => {
-  // the lit heading's id, or null for none
   const litId = ref<string | null>(null);
 
-  // the id of the heading jumped to, until the reader scrolls
   let jumpId: string | null = null;
   let observer: IntersectionObserver | undefined;
   let frame = 0;
@@ -54,9 +45,6 @@ export const useLitSection = (ids: MaybeRefOrGetter<string[]>) => {
     });
   };
 
-  // A jump scrolls the page too, so its own scroll must not clear it. A
-  // landed heading sits at its scroll margin, or lower when the page ends
-  // before it can scroll that far. Any other position is the reader's.
   const landed = (id: string) => {
     const heading = document.getElementById(id);
     if (!heading) return false;
@@ -77,13 +65,9 @@ export const useLitSection = (ids: MaybeRefOrGetter<string[]>) => {
     update();
   };
 
-  // Back and Forward between two sections at the end of the page don't
-  // scroll, so the new hash is the only sign of the jump. Any hash that isn't
-  // a section, or none, hands back to the normal rule
+  // why: Back and Forward between two sections at the end of the page don't scroll, so the new hash is the only sign of the jump
   const onHashChange = () => jumpTo(hashId(window.location.hash));
 
-  // the observer catches headings moved without a scroll too, as when the
-  // fold opens or the window resizes
   const observe = () => {
     observer?.disconnect();
     observer = new IntersectionObserver(schedule, {
@@ -104,7 +88,6 @@ export const useLitSection = (ids: MaybeRefOrGetter<string[]>) => {
   );
 
   onMounted(() => {
-    // a section in the address on load is a jump too
     onHashChange();
     observe();
     window.addEventListener('scroll', onScroll, { passive: true });

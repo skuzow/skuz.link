@@ -6,7 +6,6 @@ const props = defineProps<{ frame: TourWatchFrame }>();
 
 const { locale } = useI18n();
 
-// the country with the most Clicks lights the map's top step
 const max = computed(
   () => props.frame.statistics.countryClicks[0]?.clicks ?? 0
 );
@@ -14,7 +13,6 @@ const max = computed(
 
 <template>
   <div class="flex flex-col">
-    <!-- the app's readout; -mt-px lays its top hairline over the tabs' -->
     <LinksStatisticsReadout
       :statistics="frame.statistics"
       range="30d"
@@ -22,7 +20,6 @@ const max = computed(
       class="-mt-px"
     />
 
-    <!-- below lg the feed goes under the map -->
     <div class="grid border-t lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
       <div class="p-5">
         <LinksDotMap
