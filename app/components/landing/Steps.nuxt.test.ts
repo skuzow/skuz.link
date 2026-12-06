@@ -5,7 +5,6 @@ const { mountLanding } = setupLandingPage();
 
 const steps = (region: Element) => [...region.querySelectorAll('ol > li')];
 
-// a step holds every part, in this order
 const expectParts = (step: Element, parts: string[]) => {
   const text = step.textContent?.replaceAll(/\s+/g, ' ') ?? '';
   let from = 0;

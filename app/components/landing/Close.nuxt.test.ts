@@ -19,10 +19,8 @@ const field = (route: keyof typeof HEADINGS = '/') => {
   return input;
 };
 
-// the browser puts the text in the field, then reports the input
 const type = (text: string) => new DOMWrapper(field()).setValue(text);
 
-// the marks drawn in the plate, beside the typed Slug
 const plateMarks = () =>
   field().closest('label')?.querySelectorAll('svg').length ?? 0;
 
@@ -90,7 +88,6 @@ describe('Slug wall', () => {
   it('is hidden from screen readers, with a tile for each of its 142 Slugs', async () => {
     await mountLanding();
 
-    // the plate's mark is hidden too, but it stands alone
     const wall = [...close().querySelectorAll('[aria-hidden="true"]')].find(
       (element) => element.querySelectorAll('svg').length > 1
     );

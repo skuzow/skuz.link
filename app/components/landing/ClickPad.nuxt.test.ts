@@ -3,7 +3,6 @@ import { regionByHeading, setupLandingPage } from '@/testing/landing';
 
 const { mountLanding } = setupLandingPage();
 
-// the ledger's rows as their term and their value
 const ledger = (row: Element) =>
   [...row.querySelectorAll('dl > div')].map((entry) => [
     entry.querySelector('dt')?.textContent?.trim(),

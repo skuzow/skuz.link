@@ -5,7 +5,6 @@ const { locale, t } = useI18n();
 
 const click = SAMPLE_LEDGER_CLICK;
 
-// browsers and systems are names; the kind of device is a word
 const client = computed(() =>
   [
     click.browser,
@@ -27,7 +26,6 @@ const client = computed(() =>
       </span>
     </UiCardHeader>
 
-    <!-- a picture of one Click: plain text, with nothing to pick -->
     <dl
       class="*:last:bg-background [&_dt]:type-chip [&_dt]:text-faint-foreground *:grid *:grid-cols-[120px_minmax(0,1fr)] *:items-center *:gap-3 *:border-b *:px-5 *:py-3 *:text-sm/[21px] *:last:border-b-0 [&_dd]:min-w-0 [&_dd]:truncate"
     >

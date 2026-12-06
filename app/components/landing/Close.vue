@@ -13,14 +13,11 @@ import {
 
 const headingId = useId();
 
-// nothing typed here is checked, reserved, stored or sent
 const typed = shallowRef('');
 const isMatching = computed(() => typed.value !== '');
 
 const wall = shallowRef(slugWallAtRest());
 
-// the wall is decoration, like the PixelField, so it has no Pause: it stops
-// while the plate holds a Slug
 const wallElement = useTemplateRef('wallElement');
 const { mayRun, isMotionReduced } = useLandingDemo(wallElement, isMatching);
 
@@ -32,13 +29,10 @@ const { pause, resume } = useIntervalFn(
 
 watch(mayRun, (run) => (run ? resume() : pause()));
 
-// under reduced motion the wall holds its resting frame
 watch(isMotionReduced, (reduced) => {
   if (reduced) wall.value = slugWallAtRest();
 });
 
-// a typed Slug lights the tiles that share its hue, even under reduced
-// motion, because that answers the reader's input
 const lit = computed(() =>
   isMatching.value ? slugWallMatches(typed.value) : slugWallLit(wall.value)
 );
@@ -63,7 +57,6 @@ const lit = computed(() =>
           {{ $t('landing.close.subline') }}
         </p>
 
-        <!-- the label wraps the whole plate, so a press anywhere on it types -->
         <label
           class="bg-card border-border-strong hover:border-input focus-within:outline-ring mt-2 flex cursor-text items-center justify-between gap-4 border py-4 pr-4 pl-5 transition-colors focus-within:outline-2 focus-within:outline-offset-2"
         >
@@ -82,7 +75,6 @@ const lit = computed(() =>
               @input="keepTypedSlug"
             />
           </span>
-          <!-- the mark's place is kept while the plate is empty -->
           <span class="size-8 flex-none">
             <LinksSlugMark v-if="typed" :slug="typed" class="size-8" />
           </span>
@@ -95,8 +87,6 @@ const lit = computed(() =>
         <LandingGetStarted class="self-start" />
       </div>
 
-      <!-- decoration: it says nothing to a screen reader. Below 1024px it's a
-      band above the copy -->
       <div
         ref="wallElement"
         aria-hidden="true"
@@ -105,7 +95,6 @@ const lit = computed(() =>
         <div
           class="absolute inset-0 grid auto-rows-[48px] grid-cols-[repeat(auto-fill,minmax(48px,1fr))] content-start gap-px overflow-hidden"
         >
-          <!-- unlit in border-strong; while matching, the rest drop to border -->
           <span
             v-for="(slug, index) in SLUG_WALL_SLUGS"
             :key="slug"

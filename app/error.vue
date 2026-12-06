@@ -18,14 +18,13 @@ seoMeta({
 </script>
 
 <template>
-  <!-- Nuxt renders this page instead of app.vue, so it mounts the same global pieces -->
+  <!-- why: Nuxt renders this page instead of app.vue, so it mounts the same global pieces -->
   <LazyAuthSettings />
   <LazyAlertProvider />
   <UiToaster />
 
   <NuxtRouteAnnouncer />
   <NuxtLayout error-page>
-    <!-- the extra top padding below md balances the layout's bottom margin on main -->
     <section
       class="flex h-full min-h-130 flex-col items-center justify-center gap-6 px-4 pt-12 pb-8 text-center md:pt-8"
     >

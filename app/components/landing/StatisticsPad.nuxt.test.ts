@@ -47,7 +47,6 @@ const mountStatistics = async (locale: Locale = 'en') => {
 
 const statisticsRow = () => regionByHeading(LOCALES[mountedLocale].headline[0]);
 
-// the readout, as a screen reader pairs its keys and values
 const figures = () =>
   Object.fromEntries(
     [...statisticsRow().querySelectorAll('dl > div')].map((figure) => [
@@ -140,7 +139,7 @@ describe('Statistics panel ranges', () => {
 
     await click(rangeButton('12 m, 12 meses'));
 
-    // Spanish groups thousands only from five digits
+    // why: Spanish groups thousands only from five digits
     expect(figures()).toEqual({
       'Clics · 12 meses': '1018',
       'Clics totales': '1204',
@@ -150,7 +149,6 @@ describe('Statistics panel ranges', () => {
   });
 });
 
-// fakes the panel's clock
 const setupStatisticsClock = () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
@@ -224,13 +222,11 @@ describe('Statistics panel Clicks', () => {
   });
 });
 
-// the panel's one Button outside the range switcher
 const pauseButton = () =>
   [...statisticsRow().querySelectorAll('button')].find(
     (button) => !button.closest('[role="group"]')
   );
 
-// the panel's strip, which holds Live and Pause
 const strip = () => text(pauseButton()?.parentElement);
 
 describe('Statistics panel Pause', () => {
@@ -252,7 +248,6 @@ describe('Statistics panel Pause', () => {
 
       await click(pauseButton()!);
       expect(text(pauseButton())).toBe(play);
-      // its label says what it will do, so it has no pressed state
       expect(pauseButton()?.hasAttribute('aria-pressed')).toBe(false);
       expect(strip()).toContain(paused);
       expect(strip()).not.toContain(live);

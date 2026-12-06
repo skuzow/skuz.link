@@ -14,7 +14,6 @@ import {
   tourProgress
 } from './landingDemo';
 
-// the artifact's preview draws these from the same seeds
 describe('sampleClicks', () => {
   it('draws the same Clicks from a seed on every run', () => {
     expect(sampleClicks(11, 3)).toEqual([
@@ -46,7 +45,6 @@ describe('sampleClicks', () => {
 
 describe('tallySampleClicks', () => {
   it('counts the Clicks, their countries and the top Referrer', () => {
-    // github.com and linkedin.com tie on 4, and the host breaks it, as on the server
     expect(tallySampleClicks(sampleClicks(11, 13))).toEqual({
       clicks: 13,
       countries: 8,
@@ -74,7 +72,6 @@ describe('tallySampleClicks', () => {
   });
 });
 
-// the figures and tallies the artifact's preview shows for each range
 describe('sampleStatistics', () => {
   it.each([
     ['24h', 14, 7, 'linkedin.com'],
@@ -291,9 +288,10 @@ describe('tourProgress', () => {
   );
 });
 
+const ZONE_ALREADY_ON_THE_NEXT_DAY = 'Pacific/Kiritimati';
+
 describe('sample dates', () => {
-  // already Nov 29 here at 1:29 PM UTC, so only UTC gives Nov 28
-  beforeEach(() => vi.stubEnv('TZ', 'Pacific/Kiritimati'));
+  beforeEach(() => vi.stubEnv('TZ', ZONE_ALREADY_ON_THE_NEXT_DAY));
   afterEach(() => vi.unstubAllEnvs());
 
   it.each([
@@ -301,16 +299,14 @@ describe('sample dates', () => {
     ['es', '28 nov 2026', '13:29']
   ])('formats for %s in UTC', (locale, date, time) => {
     expect(sampleDate(SAMPLE_START, locale)).toBe(date);
-    // ICU puts a narrow no-break space before PM
+    // why: ICU puts a narrow no-break space before PM
     expect(sampleTime(SAMPLE_START, locale).replace(/\s/g, ' ')).toBe(time);
   });
 });
 
-// the tiles lit, by their place on the wall
 const litTiles = (lit: boolean[]) =>
   lit.flatMap((isLit, index) => (isLit ? [index] : []));
 
-// the artifact's preview lights these from the same seed
 describe('slugWall', () => {
   it('lights the same sixth of the wall at rest on every run', () => {
     expect(litTiles(slugWallLit(slugWallAtRest()))).toEqual([
@@ -326,14 +322,11 @@ describe('slugWall', () => {
       ticks.push(tickSlugWall(ticks.at(-1)!));
     const lit = ticks.map((wall) => litTiles(slugWallLit(wall)));
 
-    // the first three ticks pick tiles that are already lit
     expect(lit[3]).toEqual(lit[0]);
-    // the fourth lights 60
     expect(lit[4]).toEqual([
       4, 12, 19, 22, 25, 38, 43, 52, 56, 60, 61, 71, 73, 75, 80, 85, 88, 90, 94,
       95, 99, 109, 111, 120, 121, 124, 136
     ]);
-    // the fifth lights 28, and 56 and 75 run out
     expect(lit[5]).toEqual([
       4, 12, 19, 22, 25, 28, 38, 43, 52, 60, 61, 71, 73, 80, 85, 88, 90, 94, 95,
       99, 109, 111, 120, 121, 124, 136
@@ -341,9 +334,7 @@ describe('slugWall', () => {
   });
 
   it.each([
-    // gold
     ['repo', [5, 11, 24, 49, 50, 65, 74, 82, 83, 96, 113, 118, 124, 132, 137]],
-    // pink
     [
       'github',
       [0, 12, 25, 26, 27, 35, 41, 43, 51, 62, 66, 79, 88, 101, 116, 130, 134]

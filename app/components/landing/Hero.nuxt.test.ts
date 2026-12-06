@@ -12,7 +12,6 @@ vi.mock('vue-sonner', async (importOriginal) => ({
 
 const { mountLanding } = setupLandingPage();
 
-// sections follow the Hero on the page, so every claim is about the Hero's region
 const hero = () => {
   const element = document.body.querySelector('main section');
   if (!element) throw new Error('Missing Hero');

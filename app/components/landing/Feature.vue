@@ -1,6 +1,4 @@
 <script lang="ts" setup>
-// strings sit under `landing.<name>`: title.first and title.second, subline,
-// and bullets.<bullet>.lead and .text
 const {
   name,
   bullets,
@@ -8,7 +6,6 @@ const {
 } = defineProps<{
   name: string;
   bullets: string[];
-  // the panel leads from 1024px, and below it every panel goes under its copy
   flip?: boolean;
 }>();
 

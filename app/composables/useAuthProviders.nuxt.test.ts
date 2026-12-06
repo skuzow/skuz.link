@@ -8,7 +8,7 @@ vi.mock('vue-sonner', async (importOriginal) => ({
   toast: { success: vi.fn(), error: vi.fn() }
 }));
 
-// better-auth calls fetch on an absolute URL, which registerEndpoint misses
+// why: better-auth calls fetch on an absolute URL, which registerEndpoint misses
 const callbackURLs: string[] = [];
 let signInFails = false;
 

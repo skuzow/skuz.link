@@ -20,7 +20,6 @@ const { openAuthSettings } = useAuthSettings();
         <UserAvatar loading="eager" :user="authUser" />
       </button>
     </UiDropdownMenuTrigger>
-    <!-- a limit on the width is what cuts a long name with an ellipsis -->
     <UiDropdownMenuContent align="end" class="max-w-52">
       <UiDropdownMenuLabel>{{ authUser?.name }}</UiDropdownMenuLabel>
 

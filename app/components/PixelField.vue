@@ -79,14 +79,14 @@ const rebuild = () => {
   if (!element || !context) return;
 
   const { width, height } = element.getBoundingClientRect();
-  // dropped by its breakpoint, and it rebuilds when it comes back
-  if (!width || !height) return;
+  const isDroppedByBreakpoint = !width || !height;
+  if (isDroppedByBreakpoint) return;
 
   const style = getComputedStyle(element);
   const cellSize = Number.parseFloat(style.getPropertyValue('--pixel-cell'));
   element.width = Math.ceil(width / cellSize);
   element.height = Math.ceil(height / cellSize);
-  // resizing a canvas resets its context, so the colour goes on after
+  // why: resizing a canvas resets its context, so the colour goes on after
   context.fillStyle = style.getPropertyValue('--signal').trim();
   cells = buildCells(element.width, element.height);
   paint();
@@ -94,7 +94,7 @@ const rebuild = () => {
 
 const { pause, resume } = useRafFn(
   ({ delta }) => {
-    // an accumulator, as fpsLimit loses frames to jitter and settles at 10fps
+    // why: fpsLimit loses frames to jitter and settles at 10fps, so an accumulator times the ticks
     sinceTick += delta;
     if (sinceTick < TICK_MS) return;
 
@@ -105,7 +105,7 @@ const { pause, resume } = useRafFn(
   { immediate: false }
 );
 
-// fires once on observing, which is the first build
+// why: useResizeObserver fires once on observing, which is the first build
 useResizeObserver(canvas, rebuild);
 useIntersectionObserver(canvas, ([entry]) => {
   isOnScreen.value = entry?.isIntersecting ?? false;
@@ -129,7 +129,6 @@ watch(
     :class="
       cn(
         'pointer-events-none absolute -z-1 w-full opacity-60 [image-rendering:pixelated]',
-        // the Hero holds it, and it reaches up behind the 64px Header to the page's top
         variant === 'landing' &&
           'inset-x-0 bottom-0 h-[calc(100%+--spacing(16))] mask-[linear-gradient(to_right,transparent_30%,black_62%)] max-lg:mask-[linear-gradient(to_bottom,transparent_44%,black_70%)]',
         variant === 'login' &&

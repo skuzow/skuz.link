@@ -5,11 +5,8 @@ import {
 } from '#layers/auth/app/constants/auth.constant';
 import { LANDING_TOUR_LINK } from '@/constants/landing.constant';
 
-// in the order the app asks for things: sign in, then the Slug, then the
-// Redirect URL, then the Short URL
 const STEPS = ['signIn', 'create', 'share'] as const;
 
-// the pictures copy a control's frame, as plain text
 const MINI_CLASS =
   'flex h-9 min-w-0 items-center gap-2 overflow-hidden border border-input px-3 whitespace-nowrap';
 
@@ -30,7 +27,6 @@ const headingId = useId();
       {{ $t('landing.steps.title.second') }}
     </h2>
 
-    <!-- numbered, because the order is the content -->
     <ol class="grid grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-3">
       <li v-for="(step, index) in STEPS" :key="step" class="flex">
         <UiCard class="flex-1">
@@ -46,11 +42,8 @@ const headingId = useId();
               {{ $t(`landing.steps.items.${step}.text`) }}
             </p>
 
-            <!-- a picture of the step's screen: nothing in it takes focus -->
             <div class="mt-auto flex min-w-0 flex-col gap-2">
               <template v-if="step === 'signIn'">
-                <!-- the Provider Buttons with their official logos, as a
-                picture: on this page they aren't Buttons -->
                 <span :class="[MINI_CLASS, 'type-chip']">
                   <IconGoogle class="size-4 shrink-0" aria-hidden="true" />
                   {{

@@ -3,7 +3,6 @@ import { setupLandingPage } from '@/testing/landing';
 
 const { mountLanding } = setupLandingPage();
 
-// the list that holds a fact, found by that fact's text
 const factsWith = (text: string) => {
   const list = [...document.body.querySelectorAll('main ul')].find((element) =>
     [...element.children].some((item) => item.textContent?.trim() === text)

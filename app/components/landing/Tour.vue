@@ -9,30 +9,23 @@ import {
   tourProgress
 } from '@/lib/landingDemo';
 
-// how often the ticker moves time on, in ms
 const TICK_MS = 50;
 
 const headingId = useId();
 const baseId = useId();
 
 const selected = shallowRef<TourScene>('create');
-// the time since the selected scene started; at rest its end, the finished frame
 const elapsed = shallowRef(TOUR_SCENE_LENGTH.create);
 const isPaused = shallowRef(false);
-// the loop's first run starts Create from its first frame
 let hasStarted = false;
-// a picked scene plays once, then holds
 let playsOnce = false;
 
 const panel = useTemplateRef('panel');
 const { mayRun, isMotionReduced } = useLandingDemo(panel, isPaused);
 
-// a tab with focus pauses the loop at the scene's finished frame, so the tab
-// that has focus stays the selected one
 const tablist = useTemplateRef('tablist');
 const { focused: isTabFocused } = useFocusWithin(tablist);
 
-// the scene by steps after this one, wrapping at the ends
 const sceneAfter = (scene: TourScene, by = 1) =>
   TOUR_SCENES[
     (TOUR_SCENES.indexOf(scene) + by + TOUR_SCENES.length) % TOUR_SCENES.length
@@ -48,8 +41,6 @@ const tick = () => {
   const length = TOUR_SCENE_LENGTH[selected.value];
   if (elapsed.value < length) return;
 
-  // a picked scene, or one playing while a tab has focus, holds its finished
-  // frame, and Play moves on from it
   if (playsOnce || isTabFocused.value) {
     playsOnce = false;
     elapsed.value = length;
@@ -57,7 +48,6 @@ const tick = () => {
     return;
   }
 
-  // the loop moves on, and the next scene starts from its first frame
   selected.value = sceneAfter(selected.value);
   elapsed.value = 0;
 };
@@ -71,12 +61,10 @@ watch(mayRun, (run) => {
     hasStarted = true;
     elapsed.value = 0;
   }
-  // time stood still while it couldn't run
   lastTick = performance.now();
   resume();
 });
 
-// motion turned reduced mid-scene: the scene shows its finished frame
 watch(isMotionReduced, (reduced) => {
   if (!reduced) return;
 
@@ -84,8 +72,6 @@ watch(isMotionReduced, (reduced) => {
   elapsed.value = TOUR_SCENE_LENGTH[selected.value];
 });
 
-// Pause freezes the frame, and Play continues from it. From a finished frame,
-// Play moves on to the next scene
 const togglePause = () => {
   if (!isPaused.value) {
     isPaused.value = true;
@@ -102,7 +88,6 @@ const togglePause = () => {
   isPaused.value = false;
 };
 
-// each scene's time: the selected one's own, and every other one finished
 const sceneTime = (scene: TourScene) =>
   scene === selected.value ? elapsed.value : TOUR_SCENE_LENGTH[scene];
 
@@ -111,8 +96,6 @@ const litCells = (scene: TourScene) =>
 
 const tabs = useTemplateRef('tabs');
 
-// a picked scene plays once from its first frame. Picked while paused or
-// under reduced motion, it shows its finished frame and stays there
 const select = (scene: TourScene) => {
   selected.value = scene;
 
@@ -127,8 +110,6 @@ const select = (scene: TourScene) => {
   elapsed.value = 0;
 };
 
-// the arrow keys move focus and selection from the tab they're pressed on,
-// and wrap at the ends
 const moveSelection = (from: TourScene, by: number) => {
   const scene = sceneAfter(from, by);
 
@@ -139,7 +120,6 @@ const moveSelection = (from: TourScene, by: number) => {
 const tabId = (scene: TourScene) => `${baseId}-tab-${scene}`;
 const panelId = (scene: TourScene) => `${baseId}-panel-${scene}`;
 
-// every panel renders, the server's render included, and only the selected one shows
 const panelAttrs = (scene: TourScene) => ({
   id: panelId(scene),
   role: 'tabpanel',
@@ -169,7 +149,6 @@ const frame = <Scene extends TourScene>(scene: Scene) =>
       </p>
     </div>
 
-    <!-- while it can't run, the caret's blink and a Click's flash freeze too -->
     <UiCard
       ref="panel"
       :class="[
@@ -183,7 +162,6 @@ const frame = <Scene extends TourScene>(scene: Scene) =>
         :aria-label="$t('landing.tour.tabs')"
         class="bg-background grid grid-cols-3 border-b"
       >
-        <!-- below sm the bar hides and the label centers -->
         <button
           v-for="scene in TOUR_SCENES"
           :id="tabId(scene)"
@@ -205,7 +183,6 @@ const frame = <Scene extends TourScene>(scene: Scene) =>
           @keydown.right.prevent="moveSelection(scene, 1)"
           @keydown.left.prevent="moveSelection(scene, -1)"
         >
-          <!-- the lit LED glows in dark only, like every LED -->
           <span
             aria-hidden="true"
             :class="[
