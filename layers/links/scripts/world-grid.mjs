@@ -1,7 +1,3 @@
-// Builds the dot grid that the Statistics map draws, from Natural Earth 110m
-// (the world-atlas package), and writes it to app/constants/world-grid.constant.ts.
-// Run it by hand with `pnpm links:world-grid` and commit both files: the app's
-// build never runs it, and nothing it imports ships.
 import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { geoBounds, geoCentroid, geoContains } from 'd3-geo';
@@ -13,15 +9,13 @@ const OUTPUT = fileURLToPath(
   new URL('../app/constants/world-grid.constant.ts', import.meta.url)
 );
 
-// 144 × 56 cells of 2.5°, from 84°N to 56°S: Antarctica falls below the grid
-const STEP = 2.5;
-const TOP = 84;
-const LEFT = -180;
+const DEGREES_PER_CELL = 2.5;
+const TOP_LATITUDE = 84;
+const LEFT_LONGITUDE = -180;
 const COLS = 144;
 const ROWS = 56;
 
-// Cloudflare can send these codes, but nobody lives there, so they get no dot
-const NO_DOT = {
+const UNINHABITED_CODES = {
   AQ: 'Antarctica',
   BV: 'Bouvet Island',
   GS: 'South Georgia and the South Sandwich Islands',
@@ -29,22 +23,18 @@ const NO_DOT = {
   UM: 'United States Minor Outlying Islands'
 };
 
-// 110m shapes with no ISO numeric id
-const UNCODED = {
-  Kosovo: 'XK', // as Cloudflare reports it
+const CODES_OF_SHAPES_WITHOUT_ISO_NUMBER = {
+  Kosovo: 'XK',
   'N. Cyprus': 'CY',
   Somaliland: 'SO'
 };
 
-// 110m draws these parts inside another country's shape, but Cloudflare
-// reports them under their own codes
-const PARTS = {
-  FR: ([lon]) => (lon < -30 ? 'GF' : 'FR'), // French Guiana
-  NO: ([, lat]) => (lat > 74 ? 'SJ' : 'NO') // Svalbard
+const CODES_OF_PARTS_INSIDE_ANOTHER_SHAPE = {
+  FR: ([lon]) => (lon < -30 ? 'GF' : 'FR'),
+  NO: ([, lat]) => (lat > 74 ? 'SJ' : 'NO')
 };
 
-// [longitude, latitude] of places that 110m leaves out
-const PLACES = {
+const LONGITUDE_LATITUDE_OF_PLACES_110M_LEAVES_OUT = {
   AD: [1.52, 42.51],
   AG: [-61.85, 17.12],
   AI: [-63.06, 18.22],
@@ -116,29 +106,36 @@ const PLACES = {
   YT: [45.23, -12.78]
 };
 
-// a dot pushed out of a crowded cell moves at most this many cells
-const MAX_NUDGE = 4;
+const MAX_CELLS_A_DOT_MOVES_FROM_A_CROWDED_CELL = 4;
+
+const byNearestThenSeaBeforeLandThenTopLeft = (a, b) =>
+  a.distance - b.distance ||
+  Number(Boolean(a.owner)) - Number(Boolean(b.owner)) ||
+  a.r - b.r ||
+  a.c - b.c;
 
 const byCode = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
 const cellCentre = (row, col) => [
-  LEFT + (col + 0.5) * STEP,
-  TOP - (row + 0.5) * STEP
+  LEFT_LONGITUDE + (col + 0.5) * DEGREES_PER_CELL,
+  TOP_LATITUDE - (row + 0.5) * DEGREES_PER_CELL
 ];
 
 const cellUnder = ([lon, lat]) => [
-  Math.floor((TOP - lat) / STEP),
-  ((Math.floor((lon - LEFT) / STEP) % COLS) + COLS) % COLS
+  Math.floor((TOP_LATITUDE - lat) / DEGREES_PER_CELL),
+  ((Math.floor((lon - LEFT_LONGITUDE) / DEGREES_PER_CELL) % COLS) + COLS) % COLS
 ];
+
+const crossesAntimeridian = (west, east) => west > east;
 
 const inBounds = ([[west, south], [east, north]], [lon, lat]) =>
   lat >= south &&
   lat <= north &&
-  // a shape that crosses the antimeridian has its west edge east of its east edge
-  (west <= east ? lon >= west && lon <= east : lon >= west || lon <= east);
+  (crossesAntimeridian(west, east)
+    ? lon >= west || lon <= east
+    : lon >= west && lon <= east);
 
-// one entry per polygon, each under the code Cloudflare reports for it
-async function readShapes() {
+async function readPolygonsUnderCloudflareCodes() {
   const topology = JSON.parse(
     await readFile(
       fileURLToPath(import.meta.resolve('world-atlas/countries-110m.json')),
@@ -152,9 +149,9 @@ async function readShapes() {
     const name = country.properties.name;
     const code = country.id
       ? countries.numericToAlpha2(country.id)
-      : UNCODED[name];
+      : CODES_OF_SHAPES_WITHOUT_ISO_NUMBER[name];
     if (!code) throw new Error(`No country code for ${name} in 110m`);
-    if (code in NO_DOT) continue;
+    if (code in UNINHABITED_CODES) continue;
 
     const polygons =
       country.geometry.type === 'MultiPolygon'
@@ -163,7 +160,9 @@ async function readShapes() {
 
     for (const coordinates of polygons) {
       const polygon = { type: 'Polygon', coordinates };
-      const part = PARTS[code]?.(geoCentroid(polygon)) ?? code;
+      const part =
+        CODES_OF_PARTS_INSIDE_ANOTHER_SHAPE[code]?.(geoCentroid(polygon)) ??
+        code;
       shapes.push({ code: part, polygon, bounds: geoBounds(polygon) });
     }
   }
@@ -194,9 +193,7 @@ const countCells = (cells) => {
   return counts;
 };
 
-// a point takes the cell under it, or the nearest free one when another
-// point holds it, so that every point keeps a dot of its own
-function placePoints(cells, points) {
+function placeEachPointInTheNearestFreeCell(cells, points) {
   const counts = countCells(cells);
   const taken = new Set();
 
@@ -204,27 +201,28 @@ function placePoints(cells, points) {
     const [row, col] = cellUnder(point);
     const candidates = [];
 
-    for (let dr = -MAX_NUDGE; dr <= MAX_NUDGE; dr++)
-      for (let dc = -MAX_NUDGE; dc <= MAX_NUDGE; dc++) {
+    for (
+      let dr = -MAX_CELLS_A_DOT_MOVES_FROM_A_CROWDED_CELL;
+      dr <= MAX_CELLS_A_DOT_MOVES_FROM_A_CROWDED_CELL;
+      dr++
+    )
+      for (
+        let dc = -MAX_CELLS_A_DOT_MOVES_FROM_A_CROWDED_CELL;
+        dc <= MAX_CELLS_A_DOT_MOVES_FROM_A_CROWDED_CELL;
+        dc++
+      ) {
         const r = row + dr;
         const c = (col + dc + COLS) % COLS;
         if (r < 0 || r >= ROWS || taken.has(`${r},${c}`)) continue;
 
-        // never take the last cell of a country
         const owner = cells[r][c];
-        if (owner && counts.get(owner) === 1) continue;
+        const isLastCellOfCountry = owner && counts.get(owner) === 1;
+        if (isLastCellOfCountry) continue;
 
         candidates.push({ r, c, owner, distance: dr * dr + dc * dc });
       }
 
-    // nearest first; at the same distance, sea before land, then top-left first
-    candidates.sort(
-      (a, b) =>
-        a.distance - b.distance ||
-        Number(Boolean(a.owner)) - Number(Boolean(b.owner)) ||
-        a.r - b.r ||
-        a.c - b.c
-    );
+    candidates.sort(byNearestThenSeaBeforeLandThenTopLeft);
 
     const cell = candidates[0];
     if (!cell) throw new Error(`No free cell near ${code}`);
@@ -235,8 +233,7 @@ function placePoints(cells, points) {
   }
 }
 
-// a country too small to hold a cell centre gets the cell under its centroid
-function smallCountryPoints(cells, shapes) {
+function centroidsOfCountriesTooSmallToHoldACellCentre(cells, shapes) {
   const counts = countCells(cells);
   const codes = [...new Set(shapes.map(({ code }) => code))].filter(
     (code) => !counts.has(code)
@@ -253,38 +250,39 @@ function smallCountryPoints(cells, shapes) {
   ]);
 }
 
-// fails when 110m already draws a place, so that it never gets a second dot
-function checkPlacesAreMissing(shapes) {
-  const drawn = Object.keys(PLACES).filter((code) =>
-    shapes.some((shape) => shape.code === code)
-  );
+function checkNoPlaceIsAlreadyDrawn(shapes) {
+  const drawn = Object.keys(
+    LONGITUDE_LATITUDE_OF_PLACES_110M_LEAVES_OUT
+  ).filter((code) => shapes.some((shape) => shape.code === code));
 
   if (drawn.length)
-    throw new Error(`110m draws ${drawn.join(', ')}, so drop them from PLACES`);
+    throw new Error(
+      `110m draws ${drawn.join(', ')}, so drop them from LONGITUDE_LATITUDE_OF_PLACES_110M_LEAVES_OUT`
+    );
 }
 
-// fails, naming them, when a code that Cloudflare can send has no dot
-function checkEveryCode(cells) {
+function checkEveryCloudflareCodeHasADot(cells) {
   const placed = countCells(cells);
   const missing = Object.keys(countries.getAlpha2Codes())
-    .filter((code) => !placed.has(code) && !(code in NO_DOT))
+    .filter((code) => !placed.has(code) && !(code in UNINHABITED_CODES))
     .sort(byCode);
 
   if (missing.length)
     throw new Error(
-      `No dot for ${missing.join(', ')}. Add them to PLACES, or to NO_DOT if nobody lives there.`
+      `No dot for ${missing.join(', ')}. Add them to LONGITUDE_LATITUDE_OF_PLACES_110M_LEAVES_OUT, or to UNINHABITED_CODES if nobody lives there.`
     );
 }
 
-// rows of base-36 `value.run` tokens, where 0 is sea and n is codes[n - 1]
-function encode(cells) {
-  const codes = [...countCells(cells).keys()].sort(byCode);
-  const values = new Map(codes.map((code, index) => [code, index + 1]));
+const SEA = 0;
+
+function encodeBase36RunLengthRows(cells) {
+  const countryCodes = [...countCells(cells).keys()].sort(byCode);
+  const values = new Map(countryCodes.map((code, index) => [code, index + 1]));
 
   const grid = cells.map((row) => {
     const runs = [];
     for (const code of row) {
-      const value = code ? values.get(code) : 0;
+      const value = code ? values.get(code) : SEA;
       const last = runs.at(-1);
       if (last?.value === value) last.length++;
       else runs.push({ value, length: 1 });
@@ -298,40 +296,30 @@ function encode(cells) {
       .join(',');
   });
 
-  return { codes, grid };
+  return { countryCodes, base36RunLengthRows: grid };
 }
 
-async function writeModule({ codes, grid }) {
-  const source = `// Generated by layers/links/scripts/world-grid.mjs from Natural Earth 110m.
-// Rebuild it with \`pnpm links:world-grid\`, never by hand.
+async function writeModule({ countryCodes, base36RunLengthRows }) {
+  const source = `// why: generated by layers/links/scripts/world-grid.mjs from Natural Earth 110m; rebuild it with \`pnpm links:world-grid\`, never by hand
 
 export interface WorldGrid {
-  /** degrees per cell */
-  step: number;
-  /** latitude of the top edge */
-  top: number;
-  /** longitude of the left edge */
-  left: number;
+  degreesPerCell: number;
+  topLatitude: number;
+  leftLongitude: number;
   cols: number;
   rows: number;
-  /** ISO 3166-1 alpha-2 codes, as Cloudflare reports them */
-  codes: string[];
-  /**
-   * One string per row, top to bottom: comma-separated runs from the left,
-   * each a base-36 value, then a dot and the base-36 length when it is over 1.
-   * Value 0 is sea and value n is \`codes[n - 1]\`.
-   */
-  grid: string[];
+  cloudflareCountryCodes: string[];
+  base36RunLengthRows: string[];
 }
 
 export const WORLD_GRID: WorldGrid = ${JSON.stringify({
-    step: STEP,
-    top: TOP,
-    left: LEFT,
+    degreesPerCell: DEGREES_PER_CELL,
+    topLatitude: TOP_LATITUDE,
+    leftLongitude: LEFT_LONGITUDE,
     cols: COLS,
     rows: ROWS,
-    codes,
-    grid
+    cloudflareCountryCodes: countryCodes,
+    base36RunLengthRows
   })};
 `;
 
@@ -344,16 +332,16 @@ export const WORLD_GRID: WorldGrid = ${JSON.stringify({
   );
 }
 
-const shapes = await readShapes();
+const shapes = await readPolygonsUnderCloudflareCodes();
 
-checkPlacesAreMissing(shapes);
+checkNoPlaceIsAlreadyDrawn(shapes);
 
 const cells = buildCells(shapes);
 const points = [
-  ...smallCountryPoints(cells, shapes),
-  ...Object.entries(PLACES)
+  ...centroidsOfCountriesTooSmallToHoldACellCentre(cells, shapes),
+  ...Object.entries(LONGITUDE_LATITUDE_OF_PLACES_110M_LEAVES_OUT)
 ].sort(([a], [b]) => byCode(a, b));
 
-placePoints(cells, points);
-checkEveryCode(cells);
-await writeModule(encode(cells));
+placeEachPointInTheNearestFreeCell(cells, points);
+checkEveryCloudflareCodeHasADot(cells);
+await writeModule(encodeBase36RunLengthRows(cells));

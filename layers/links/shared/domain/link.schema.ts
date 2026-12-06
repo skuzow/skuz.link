@@ -13,11 +13,6 @@ import {
 export const normalizeLinkSlug = (value: string) =>
   value.trim().replace(/^\/+/, '').toLowerCase();
 
-/**
- * The Slug a field keeps as it's typed: lowercase, only the characters a Slug
- * can hold, up to the most it can have. It doesn't check the first and last
- * characters, or taken and Reserved slugs.
- */
 export const typedLinkSlug = (value: string) =>
   value
     .toLowerCase()
@@ -27,7 +22,7 @@ export const typedLinkSlug = (value: string) =>
 export const isReservedLinkSlug = (slug: string) =>
   RESERVED_LINK_SLUGS.has(slug);
 
-// zod still runs refinements after .url() fails, so this must not throw
+// why: zod still runs refinements after .url() fails, so this must not throw
 const isHttpUrl = (value: string) => {
   try {
     return LINK_REDIRECT_URL_PROTOCOLS.has(new URL(value).protocol);

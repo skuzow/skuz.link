@@ -10,7 +10,6 @@ const MISS_HEADER_VALUE = 'miss';
 export type CachedLinkRedirect =
   { type: 'hit'; redirectUrl: string } | { type: 'miss' };
 
-// cache keys include the origin, so every host keeps its own Redirects
 class LinkRedirectCache {
   constructor(
     private readonly event: H3Event<EventHandlerRequest>,
