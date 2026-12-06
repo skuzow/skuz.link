@@ -2,6 +2,8 @@ import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AuthSettings from './index.vue';
 
+import { stubBetterAuthFetch } from '#layers/auth/app/testing/betterAuthFetch';
+
 const CURRENT_TOKEN = 'current-token';
 
 const session = (token: string, device: string) => ({
@@ -149,48 +151,39 @@ beforeEach(() => {
     session('other-token', 'iPhone; CPU iPhone OS 18_0 like Mac OS X')
   ];
 
-  // why: better-auth calls fetch on an absolute URL, which registerEndpoint misses
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const { pathname } = new URL(new Request(input, init).url);
-
-    if (pathname === '/api/auth/list-sessions') {
+  stubBetterAuthFetch({
+    '/api/auth/list-sessions': async () => {
       sessionsRequests++;
       await sessionsHeld;
 
       return sessionsFailure
         ? failedAnswer(sessionsFailure)
         : Response.json(sessions);
-    }
-
-    if (pathname === '/api/auth/revoke-session') {
-      const { token } = JSON.parse(String(init?.body));
+    },
+    '/api/auth/revoke-session': async (request) => {
+      const { token } = await request.json();
       sessions = sessions.filter((listed) => listed.token !== token);
 
       return Response.json({ status: true });
-    }
-
-    if (pathname === '/api/auth/update-user') {
-      updatedNames.push(JSON.parse(String(init?.body)).name);
+    },
+    '/api/auth/update-user': async (request) => {
+      updatedNames.push((await request.json()).name);
 
       return Response.json({ status: true });
-    }
-
-    if (pathname === '/api/auth/list-accounts') {
+    },
+    '/api/auth/list-accounts': async () => {
       await accountsHeld;
 
       return accountsFailure
         ? failedAnswer(accountsFailure)
         : Response.json(accounts);
-    }
-
-    if (pathname === '/api/auth/unlink-account') {
-      const { accountId } = JSON.parse(String(init?.body));
+    },
+    '/api/auth/unlink-account': async (request) => {
+      const { accountId } = await request.json();
       accounts = accounts.filter((listed) => listed.id !== accountId);
 
       return Response.json({ status: true });
     }
-
-    return Response.json({});
   });
 });
 

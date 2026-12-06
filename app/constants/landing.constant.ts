@@ -10,7 +10,6 @@ export const LANDING_TOUR_LINK: Pick<Link, 'slug' | 'redirectUrl'> = {
   redirectUrl: LANDING_REPOSITORY_URL
 };
 
-// why: these must exist as Links in production, owned by whoever runs skuz.link, because Copy hands out their Short URLs
 export const LANDING_EXAMPLE_LINKS: Pick<
   Link,
   'slug' | 'redirectUrl' | 'clicks'

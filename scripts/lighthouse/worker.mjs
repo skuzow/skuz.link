@@ -143,10 +143,8 @@ const performanceDetails = (lhr) => ({
   domSize: lhr.audits['dom-size-insight']?.numericValue ?? null
 });
 
-const LIGHTHOUSE_DEFAULT_IS_MOBILE = undefined;
-
 const presetFor = (formFactor) =>
-  formFactor === 'desktop' ? desktopConfig : LIGHTHOUSE_DEFAULT_IS_MOBILE;
+  formFactor === 'desktop' ? desktopConfig : undefined;
 
 const measure = async ({
   url,

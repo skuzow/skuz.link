@@ -46,3 +46,6 @@ export const makeClicksPage = (
   clicks: Click[] = [],
   cursor: string | null = null
 ): ClicksPage => ({ clicks, cursor });
+
+export const sameDayInEveryTimeZone = (day: string) =>
+  new Date(`${day}T12:00:00.000Z`);

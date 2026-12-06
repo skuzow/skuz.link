@@ -7,6 +7,7 @@ import type {} from '../types/bindings';
 export type Database = DrizzleD1Database<Record<string, unknown>>;
 
 export const getDB = (event?: H3Event<EventHandlerRequest>): Database => {
+  // why: the Worker's scheduled handler has no request event, and keeps the bindings on globalThis
   const d1 = (event?.context.cloudflare?.env ?? globalThis.__env__)?.db;
 
   return drizzle((d1 ?? {}) as Parameters<typeof drizzle>[0]);

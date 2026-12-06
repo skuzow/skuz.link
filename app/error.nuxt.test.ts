@@ -3,7 +3,8 @@ import { DOMWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { langMenuLink, menuTooltip, openLangMenu } from '@/testing/headerMenu';
 import ErrorPage from './error.vue';
-import { stubBetterAuthFetch } from '@/testing/betterAuthFetch';
+import { stubBetterAuthFetch } from '#layers/auth/app/testing/betterAuthFetch';
+import { unmountAndClearBody } from '#layers/base/app/testing/teardown';
 
 let mounted: Awaited<ReturnType<typeof mountSuspended>> | undefined;
 
@@ -49,13 +50,11 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  // why: unmount before resetting state, or Vue patches the cleared body
-  mounted?.unmount();
+  unmountAndClearBody(mounted);
   vi.restoreAllMocks();
   useState('auth:session').value = null;
   useState('auth:user').value = null;
   useState('settings:isOpen').value = false;
-  document.body.innerHTML = '';
 });
 
 describe('error page', () => {

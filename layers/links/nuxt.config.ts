@@ -1,5 +1,4 @@
-// why: Nitro runs a task only when the firing Cron Trigger carries exactly its schedule, so the trigger and the task share this value
-const CLICK_PURGE_CRON = '5 3 * * *';
+import { cronTaskConfig } from '../base/server/platform/cronTask';
 
 export default defineNuxtConfig({
   i18n: {
@@ -15,19 +14,5 @@ export default defineNuxtConfig({
     ]
   },
 
-  nitro: {
-    experimental: {
-      tasks: true
-    },
-    scheduledTasks: {
-      [CLICK_PURGE_CRON]: ['links:purge-clicks']
-    },
-    cloudflare: {
-      wrangler: {
-        triggers: {
-          crons: [CLICK_PURGE_CRON]
-        }
-      }
-    }
-  }
+  nitro: cronTaskConfig('5 3 * * *', 'links:purge-clicks')
 });

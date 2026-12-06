@@ -1,7 +1,8 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { afterEach, beforeEach, vi } from 'vitest';
 import App from '@/app.vue';
-import { stubBetterAuthFetch } from '@/testing/betterAuthFetch';
+import { stubBetterAuthFetch } from '#layers/auth/app/testing/betterAuthFetch';
+import { unmountAndClearBody } from '#layers/base/app/testing/teardown';
 
 export const setupLandingPage = () => {
   let mounted: Awaited<ReturnType<typeof mountSuspended>> | undefined;
@@ -11,13 +12,11 @@ export const setupLandingPage = () => {
   });
 
   afterEach(() => {
-    // why: unmount before clearing the body, or Vue patches the cleared body
-    mounted?.unmount();
+    unmountAndClearBody(mounted);
     mounted = undefined;
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
     Reflect.deleteProperty(document, 'visibilityState');
-    document.body.innerHTML = '';
     useState('auth:session').value = null;
     useState('auth:user').value = null;
   });

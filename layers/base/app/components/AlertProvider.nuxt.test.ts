@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import CheckIcon from '~icons/pixelarticons/check';
 import CloseIcon from '~icons/pixelarticons/close';
 import AlertProvider from './AlertProvider.vue';
+import { unmountAndClearBody } from '#layers/base/app/testing/teardown';
 
 const media = vi.hoisted(() => ({ isDesktop: false }));
 
@@ -60,9 +61,7 @@ const expectAnswerButtons = (danger: boolean) => {
 };
 
 afterEach(() => {
-  // why: Vue patches the DOM it mounted, so clearing the body first breaks the unmount
-  mounted?.unmount();
-  document.body.innerHTML = '';
+  unmountAndClearBody(mounted);
   media.isDesktop = false;
 });
 

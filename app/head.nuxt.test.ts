@@ -11,7 +11,7 @@ import {
 } from '@/testing/head';
 import { icoImageSizes, pngSize, publicFile } from '@/testing/iconFiles';
 import App from './app.vue';
-import { stubBetterAuthFetch } from '@/testing/betterAuthFetch';
+import { stubBetterAuthFetch } from '#layers/auth/app/testing/betterAuthFetch';
 
 let mounted: Awaited<ReturnType<typeof mountSuspended>> | undefined;
 

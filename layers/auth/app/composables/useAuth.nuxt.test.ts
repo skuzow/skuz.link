@@ -2,20 +2,16 @@ import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
 
+import { stubBetterAuthFetch } from '#layers/auth/app/testing/betterAuthFetch';
+
 let deleteUserFails = false;
 
 beforeEach(() => {
-  // why: better-auth calls fetch on an absolute URL, which registerEndpoint misses
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const request = new Request(input, init);
-
-    if (new URL(request.url).pathname === '/api/auth/delete-user') {
-      return deleteUserFails
+  stubBetterAuthFetch({
+    '/api/auth/delete-user': () =>
+      deleteUserFails
         ? Response.json({ message: 'Session expired' }, { status: 400 })
-        : Response.json({ success: true, message: 'User deleted' });
-    }
-
-    return Response.json({});
+        : Response.json({ success: true, message: 'User deleted' })
   });
 });
 

@@ -21,10 +21,12 @@ import {
   makeClick,
   makeClicksPage,
   makeLink,
-  makeStatistics
+  makeStatistics,
+  sameDayInEveryTimeZone
 } from '#layers/links/app/testing/fixtures';
 // why: Nuxt would route a test file in pages/, so the page's test sits beside the component
 import StatisticsPage from '#layers/links/app/pages/links/[id].vue';
+import { unmountAndClearBody } from '#layers/base/app/testing/teardown';
 
 vi.mock('vue-sonner', async (importOriginal) => ({
   ...(await importOriginal<typeof import('vue-sonner')>()),
@@ -269,10 +271,9 @@ const backLink = () =>
 
 beforeEach(() => {
   vi.clearAllMocks();
-  // why: midday keeps the dates in whatever time zone the tests run in
   vi.useFakeTimers({
     toFake: ['Date'],
-    now: new Date('2026-11-23T12:00:00.000Z')
+    now: sameDayInEveryTimeZone('2026-11-23')
   });
   clearNuxtData();
   useState('auth:session').value = { token: 'session-token' };
@@ -292,15 +293,12 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.mocked(useRouter().replace).mockRestore();
-  // why: Vue patches a cleared body if the page unmounts after it
-  mounted?.unmount();
+  unmountAndClearBody(mounted, linksPage);
   mounted = undefined;
-  linksPage?.unmount();
   linksPage = undefined;
   vi.useRealTimers();
   clearError();
   useState('auth:session').value = null;
-  document.body.innerHTML = '';
 });
 
 describe('Statistics page', () => {

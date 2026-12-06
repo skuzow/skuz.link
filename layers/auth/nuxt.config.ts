@@ -1,5 +1,4 @@
-// why: Nitro runs a task only when the firing Cron Trigger carries exactly its schedule
-const SESSION_PURGE_CRON = '0 3 * * *';
+import { cronTaskConfig } from '../base/server/platform/cronTask';
 
 export default defineNuxtConfig({
   i18n: {
@@ -15,19 +14,5 @@ export default defineNuxtConfig({
     ]
   },
 
-  nitro: {
-    experimental: {
-      tasks: true
-    },
-    scheduledTasks: {
-      [SESSION_PURGE_CRON]: ['auth:purge-sessions']
-    },
-    cloudflare: {
-      wrangler: {
-        triggers: {
-          crons: [SESSION_PURGE_CRON]
-        }
-      }
-    }
-  }
+  nitro: cronTaskConfig('0 3 * * *', 'auth:purge-sessions')
 });

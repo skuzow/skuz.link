@@ -9,7 +9,8 @@ import {
   openMenu
 } from '@/testing/headerMenu';
 import App from './app.vue';
-import { stubBetterAuthFetch } from '@/testing/betterAuthFetch';
+import { stubBetterAuthFetch } from '#layers/auth/app/testing/betterAuthFetch';
+import { unmountAndClearBody } from '#layers/base/app/testing/teardown';
 
 let mounted: Awaited<ReturnType<typeof mountSuspended>> | undefined;
 
@@ -84,10 +85,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  // why: unmount before clearing the body, or Vue patches the cleared body
-  mounted?.unmount();
+  unmountAndClearBody(mounted);
   vi.restoreAllMocks();
-  document.body.innerHTML = '';
   useColorMode().preference = 'light';
   useState('auth:session').value = null;
   useState('auth:user').value = null;

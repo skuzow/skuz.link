@@ -70,6 +70,23 @@ describe('tallySampleClicks', () => {
 
     expect(tallySampleClicks(direct).topReferrer).toBeNull();
   });
+
+  it('breaks a tie by plain code order, as the server does', () => {
+    const [click] = sampleClicks(11, 1);
+    if (!click) throw new Error('Missing sample Click');
+    const tied = [
+      { ...click, country: 'es', referrer: 'x.com' },
+      { ...click, country: 'US', referrer: 'X.com' }
+    ];
+
+    expect(tallySampleClicks(tied)).toMatchObject({
+      topReferrer: 'X.com',
+      countryClicks: [
+        { country: 'US', clicks: 1 },
+        { country: 'es', clicks: 1 }
+      ]
+    });
+  });
 });
 
 describe('sampleStatistics', () => {

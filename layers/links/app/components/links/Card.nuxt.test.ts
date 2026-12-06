@@ -3,7 +3,10 @@ import { DOMWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { toast } from 'vue-sonner';
 import { TooltipProvider } from '#layers/base/app/components/ui/tooltip';
-import { makeLink } from '#layers/links/app/testing/fixtures';
+import {
+  makeLink,
+  sameDayInEveryTimeZone
+} from '#layers/links/app/testing/fixtures';
 import LinksCard from './Card.vue';
 
 vi.mock('vue-sonner', async (importOriginal) => ({
@@ -15,8 +18,7 @@ const LINK = makeLink({
   id: 'link-1',
   slug: 'repo',
   clicks: 1204,
-  // why: midday keeps the date in whatever time zone the tests run in
-  createdAt: new Date('2026-10-02T12:00:00.000Z')
+  createdAt: sameDayInEveryTimeZone('2026-10-02')
 });
 
 const mountCard = async (route = '/links') => {

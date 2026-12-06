@@ -3,29 +3,26 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
 import { toast } from 'vue-sonner';
 
+import { stubBetterAuthFetch } from '#layers/auth/app/testing/betterAuthFetch';
+
 vi.mock('vue-sonner', async (importOriginal) => ({
   ...(await importOriginal<typeof import('vue-sonner')>()),
   toast: { success: vi.fn(), error: vi.fn() }
 }));
 
-// why: better-auth calls fetch on an absolute URL, which registerEndpoint misses
 const callbackURLs: string[] = [];
 let signInFails = false;
 
 beforeEach(() => {
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const request = new Request(input, init);
-
-    if (new URL(request.url).pathname === '/api/auth/sign-in/social') {
+  stubBetterAuthFetch({
+    '/api/auth/sign-in/social': async (request) => {
       const body: { callbackURL: string } = await request.json();
       callbackURLs.push(body.callbackURL);
 
-      if (signInFails) {
-        return Response.json({ message: 'Provider down' }, { status: 400 });
-      }
+      return signInFails
+        ? Response.json({ message: 'Provider down' }, { status: 400 })
+        : Response.json({});
     }
-
-    return Response.json({});
   });
 });
 

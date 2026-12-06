@@ -39,6 +39,10 @@ Sending a Visitor from a Short URL on to its Link's Redirect URL.
 The User who created a Link. Only the Owner can list or edit it, and only the Owner can delete it unless it breaks the Terms of use.
 _Avoid_: creator, author
 
+**Example Link**:
+A Link the landing page shows and lets Visitors copy. Each one must exist in production, owned by whoever runs skuz.link, because Copy hands out its Short URL.
+_Avoid_: demo link, sample link
+
 **Visitor**:
 A person who opens a Short URL, signed in or not.
 

@@ -148,18 +148,17 @@ export const sampleClicks = (seed: number, count: number): SampleClick[] => {
   return clicks;
 };
 
-const byKey = (keyA: string, keyB: string) => {
+const byCodeOrder = (keyA: string, keyB: string) => {
   if (keyA < keyB) return -1;
   if (keyA > keyB) return 1;
 
   return 0;
 };
 
-// why: ties go to the first code or host in SQL's plain code order, as on the server
 const byCountThenKey = (
   [keyA, countA]: [string, number],
   [keyB, countB]: [string, number]
-) => countB - countA || byKey(keyA, keyB);
+) => countB - countA || byCodeOrder(keyA, keyB);
 
 const countBy = (keys: (string | null)[]): [string, number][] => {
   const counts = new Map<string, number>();

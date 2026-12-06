@@ -34,7 +34,6 @@ const showLoginField = computed(() => pagePath.value === localePath('/login'));
 
 if (import.meta.server) {
   useHead({
-    // why: Pixel labels sit on Buttons above the fold, and Geist Mono loads when needed
     link: ['/fonts/Geist-Variable.woff2', '/fonts/GeistPixel-Square.woff2'].map(
       (href) => ({
         rel: 'preload',
