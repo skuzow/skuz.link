@@ -93,7 +93,7 @@ useSeoMeta({
 
 <template>
   <UiTooltipProvider>
-    <!-- why: here, not in app.vue, because Nuxt renders error.vue in place of the app -->
+    <!-- why: UiTooltipProvider wraps the layout, not app.vue, because Nuxt renders error.vue in place of the app -->
     <div
       :class="
         cn(

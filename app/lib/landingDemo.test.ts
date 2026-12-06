@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { withPlainSpaces } from '../testing/text';
 import {
   SAMPLE_START,
   sampleClicks,
@@ -316,8 +317,7 @@ describe('sample dates', () => {
     ['es', '28 nov 2026', '13:29']
   ])('formats for %s in UTC', (locale, date, time) => {
     expect(sampleDate(SAMPLE_START, locale)).toBe(date);
-    // why: ICU puts a narrow no-break space before PM
-    expect(sampleTime(SAMPLE_START, locale).replace(/\s/g, ' ')).toBe(time);
+    expect(withPlainSpaces(sampleTime(SAMPLE_START, locale))).toBe(time);
   });
 });
 

@@ -1,6 +1,7 @@
 import { DOMWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setupFakeIntersectionObserver } from '@/testing/intersectionObserver';
+import { withPlainSpaces } from '@/testing/text';
 import {
   regionByHeading,
   regionName,
@@ -46,8 +47,7 @@ const texts = (element: Element) => {
   const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
   const pieces: string[] = [];
   while (walker.nextNode()) {
-    // why: ICU puts a narrow no-break space before PM
-    const text = walker.currentNode.textContent?.replace(/\s+/g, ' ').trim();
+    const text = withPlainSpaces(walker.currentNode.textContent ?? '').trim();
     if (text) pieces.push(text);
   }
 

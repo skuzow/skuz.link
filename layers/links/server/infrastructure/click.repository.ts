@@ -118,7 +118,7 @@ class ClickRepository {
           inScope(scope),
           country ? inCountry(country) : undefined,
           cursor ? olderThanCursor(cursor) : undefined,
-          // why: SQLite hands a rowid out again only once the table's newest row goes, so ids follow the order rows were saved, even when a Click's time does not
+          // why: ids follow the order Clicks were saved, even when a Click's time does not. SQLite reuses the newest id once its row is deleted, which only Link removal (closing the page) or the retention purge (a page open past retention) can do
           after === null ? undefined : gt(clicks.id, after)
         )
       )

@@ -10,7 +10,6 @@ const range = defineModel<ClickRange>({ required: true });
 
 const { t } = useI18n();
 
-// why: voice control users say the label they see, so the name starts with the short label a phone shows
 const accessibleName = (option: ClickRange) => {
   const short = t(`links.statistics.range.short.${option}`);
   const full = t(`links.statistics.range.${option}`);

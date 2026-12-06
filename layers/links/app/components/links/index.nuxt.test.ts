@@ -5,7 +5,6 @@ import { TooltipProvider } from '#layers/base/app/components/ui/tooltip';
 import type { Link } from '#layers/links/shared/domain/link.type';
 import { makeLink } from '#layers/links/app/testing/fixtures';
 import Links from './index.vue';
-// why: Nuxt would route a test file in pages/, so the page's test sits beside the component
 import LinksPage from '#layers/links/app/pages/links/index.vue';
 
 const getLinks = vi.fn((): Link[] => []);

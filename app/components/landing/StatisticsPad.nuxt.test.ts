@@ -139,7 +139,7 @@ describe('Statistics panel ranges', () => {
 
     await click(rangeButton('12 m, 12 meses'));
 
-    // why: Spanish groups thousands only from five digits
+    // why: the es locale groups thousands only from five digits, unlike es-MX
     expect(figures()).toEqual({
       'Clics · 12 meses': '1018',
       'Clics totales': '1204',

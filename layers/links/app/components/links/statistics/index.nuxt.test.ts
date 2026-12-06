@@ -24,7 +24,6 @@ import {
   makeStatistics,
   sameDayInEveryTimeZone
 } from '#layers/links/app/testing/fixtures';
-// why: Nuxt would route a test file in pages/, so the page's test sits beside the component
 import StatisticsPage from '#layers/links/app/pages/links/[id].vue';
 import { unmountAndClearBody } from '#layers/base/app/testing/teardown';
 
@@ -123,7 +122,7 @@ const openPage = async (
   return mounted;
 };
 
-// why: with no interval, vi.waitFor polls without a timer, so a faked interval doesn't move on while it waits
+// why: with interval 0, vi.waitFor doesn't advance faked time between checks
 const untilLanded = async () => {
   await vi.waitFor(
     () => expect(document.body.querySelector('[aria-busy="true"]')).toBeNull(),

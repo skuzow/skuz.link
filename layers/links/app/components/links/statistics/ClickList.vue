@@ -31,7 +31,7 @@ const countryLabel = computed(() =>
   props.country ? name(props.country) : null
 );
 
-// why: a live region that holds text on load is read out, so it starts empty to announce only changes
+// why: a live region mounted empty gets its later changes announced
 const announcement = shallowRef('');
 
 watch(countryLabel, (label) => {
