@@ -115,7 +115,14 @@ const layerBoundaries = LAYERS.flatMap((layer, index) => {
   ];
 });
 
-const CLEANED_AREAS = ['layers/auth/**'];
+const CLEANED_AREAS = [
+  'layers/auth/**',
+  'layers/links/server/**',
+  'layers/links/shared/**',
+  'layers/links/scripts/**',
+  'layers/links/nuxt.config.ts',
+  'layers/links/app/constants/world-grid.constant.ts'
+];
 
 const COMMENT_MESSAGE =
   'Comments are banned (ADR-0008): move this into a name, a test, an ADR or the glossary, or delete it. Start it with `why:` only if it holds a reason the code cannot show.';

@@ -6,14 +6,9 @@ import type LinkRepository from '#layers/links/server/infrastructure/link.reposi
 import type LinkRedirectCache from '#layers/links/server/infrastructure/link-redirect-cache';
 
 interface ResolveOptions {
-  // null for a check that only asks whether the Short URL exists, which is
-  // never a Click
   click: ClickDetails | null;
 }
 
-// the cache remembers hits and misses so most Redirects skip D1; recording a
-// Click and writing the cache run in the background, and a failure in either
-// is logged without ever blocking the Redirect
 class RedirectService {
   constructor(
     private readonly event: H3Event<EventHandlerRequest>,

@@ -7,11 +7,9 @@ export const LINK_REDIRECT_URL_PROTOCOLS: ReadonlySet<string> = new Set([
 ]);
 
 export const LINK_SLUG_REGEX: RegExp = /^[a-z0-9](?:[a-z0-9_-]*[a-z0-9])?$/;
-// every character LINK_SLUG_REGEX doesn't allow anywhere in a Slug
 export const LINK_SLUG_FOREIGN_CHARS: RegExp = /[^a-z0-9_-]/g;
 
-export const RESERVED_LINK_SLUGS: ReadonlySet<string> = new Set([
-  // app
+const APP_SLUGS = [
   'login',
   'logout',
   'signup',
@@ -29,9 +27,10 @@ export const RESERVED_LINK_SLUGS: ReadonlySet<string> = new Set([
   'admin',
   'dashboard',
   'en',
-  'es',
+  'es'
+];
 
-  // legal
+const LEGAL_SLUGS = [
   'legal',
   'legal-notice',
   'privacy',
@@ -61,9 +60,10 @@ export const RESERVED_LINK_SLUGS: ReadonlySet<string> = new Set([
   'terminos-y-condiciones',
   'condiciones',
   'politica-de-cookies',
-  'accesibilidad',
+  'accesibilidad'
+];
 
-  // site
+const SITE_SLUGS = [
   'about',
   'contact',
   'help',
@@ -78,4 +78,10 @@ export const RESERVED_LINK_SLUGS: ReadonlySet<string> = new Set([
   'sitemap',
   'robots',
   'health'
+];
+
+export const RESERVED_LINK_SLUGS: ReadonlySet<string> = new Set([
+  ...APP_SLUGS,
+  ...LEGAL_SLUGS,
+  ...SITE_SLUGS
 ]);
