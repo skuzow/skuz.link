@@ -17,8 +17,7 @@ import {
 const ROOT_DIR = new URL('../../../../', import.meta.url);
 const LAYERS_DIR = new URL('layers/', ROOT_DIR);
 
-// root and every layer contribute pages to the same router
-const listPagesDirs = () =>
+const listRootAndLayerPagesDirs = () =>
   [
     new URL('app/pages/', ROOT_DIR),
     ...readdirSync(LAYERS_DIR).map(
@@ -50,7 +49,7 @@ describe('isReservedLinkSlug', () => {
   });
 
   it('flags every top-level page route, so links cannot shadow pages', () => {
-    const pages = listPagesDirs()
+    const pages = listRootAndLayerPagesDirs()
       .flatMap((pagesDir) => readdirSync(pagesDir))
       .map((entry) => entry.replace(/\.vue$/, ''))
       .filter((name) => name !== 'index' && !name.startsWith('['));

@@ -19,7 +19,7 @@ const {
   >
     <AuthSettingsList
       :failed="isFailed"
-      :failure="$t('auth.settings.sessions.failure')"
+      :failure-message="$t('auth.settings.sessions.failure')"
       :loading="isLoading"
       :retrying="isRetrying"
       @retry="refresh()"

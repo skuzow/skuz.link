@@ -1,7 +1,5 @@
 import type { ClickCursor } from './click.type';
 
-// a ClickCursor is opaque to the client: base64url of "time-id"
-
 const CURSOR_PATTERN = /^(\d{1,15})-(\d{1,15})$/;
 
 const toBase64Url = (value: string): string =>
@@ -23,7 +21,6 @@ const fromBase64Url = (value: string): string | null => {
 export const encodeClickCursor = ({ createdAt, id }: ClickCursor): string =>
   toBase64Url(`${createdAt.getTime()}-${id}`);
 
-// null for anything encodeClickCursor didn't make
 export const decodeClickCursor = (value: string): ClickCursor | null => {
   const match = fromBase64Url(value)?.match(CURSOR_PATTERN);
   if (!match) return null;

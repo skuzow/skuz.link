@@ -61,7 +61,6 @@ const toLinkHttpError = (error: unknown) => {
   return error;
 };
 
-// so each Links route can throw domain errors without mapping them
 export const defineLinkEventHandler = <T>(
   handler: EventHandler<EventHandlerRequest, Promise<T>>
 ) =>

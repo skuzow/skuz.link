@@ -10,11 +10,16 @@ const server = await setupTestServer();
 
 beforeEach(() => server.reset());
 
+const grantAdminRole = (userId: string) =>
+  server.db
+    .update(userTable)
+    .set({ role: 'admin' })
+    .where(eq(userTable.id, userId));
+
 describe('GET /api/auth/get-session', () => {
-  it('finds the Session of a request without the Cloudflare context', async () => {
+  it('finds the Session of a request without the Cloudflare context, as Nuxt sends its error page render on the Worker', async () => {
     const { user, headers } = await server.login();
 
-    // on the Worker, Nuxt renders its error page through such a request
     const response = await server.fetch('/api/auth/get-session', {
       headers,
       cloudflare: false
@@ -25,16 +30,11 @@ describe('GET /api/auth/get-session', () => {
 });
 
 describe('POST /api/auth/admin/impersonate-user', () => {
-  // impersonation is the only way to create a Session through the production
-  // auth configuration without a round trip to a Provider
+  // why: impersonation is the only way to create a Session through the production auth configuration without a Provider
   it('stores the CF-Connecting-IP address, not a forged x-forwarded-for, on the new Session', async () => {
     const { user: admin, headers } = await server.login();
     const { user: target } = await server.login();
-    // the harness's login creates Users without the admin plugin
-    await server.db
-      .update(userTable)
-      .set({ role: 'admin' })
-      .where(eq(userTable.id, admin.id));
+    await grantAdminRole(admin.id);
 
     headers.set('cf-connecting-ip', '198.51.100.7');
     headers.set('x-forwarded-for', '203.0.113.66');
