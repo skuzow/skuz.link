@@ -43,9 +43,9 @@ describe('auth:purge-sessions task', () => {
 
     expect(remaining.map(({ id }) => id)).not.toContain('expired-29-days-ago');
     expect(remaining.map(({ id }) => id)).toContain('expired-28-days-ago');
-    // the login's active Session stays too
-    expect(
-      remaining.filter(({ expiresAt }) => expiresAt > new Date())
-    ).toHaveLength(1);
+    const loginSessions = remaining.filter(
+      ({ expiresAt }) => expiresAt > new Date()
+    );
+    expect(loginSessions).toHaveLength(1);
   });
 });

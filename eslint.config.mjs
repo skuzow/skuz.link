@@ -119,7 +119,13 @@ const CLEANED_AREAS = [
   'nuxt.config.ts',
   'eslint.config.mjs',
   'eslint.config.test.ts',
-  'vitest.config.ts'
+  'vitest.config.ts',
+  'layers/auth/**',
+  'layers/links/server/**',
+  'layers/links/shared/**',
+  'layers/links/scripts/**',
+  'layers/links/nuxt.config.ts',
+  'layers/links/app/constants/world-grid.constant.ts'
 ];
 
 const COMMENT_MESSAGE =
