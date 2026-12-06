@@ -62,15 +62,8 @@ describe('layer boundaries', () => {
   });
 });
 
-const cleanedArea = new ESLint({
-  overrideConfig: {
-    files: ['**/cleaned/**'],
-    rules: { 'skuz/no-comments': 'error' }
-  }
-});
-
 const lintComments = async (filePath: string, code: string) => {
-  const [result] = await cleanedArea.lintText(code, { filePath });
+  const [result] = await eslint.lintText(code, { filePath });
 
   return result!.messages.map(({ ruleId, message }) => ({ ruleId, message }));
 };
@@ -83,7 +76,7 @@ const commentBanned = {
 describe('comments', () => {
   it('rejects a line comment in a TypeScript file', async () => {
     const messages = await lintComments(
-      'layers/base/cleaned/fixture.ts',
+      'layers/base/app/lib/fixture.ts',
       '// the answer\nexport const answer = 42;\n'
     );
 
@@ -92,7 +85,7 @@ describe('comments', () => {
 
   it('rejects a block comment in a TypeScript file', async () => {
     const messages = await lintComments(
-      'layers/base/cleaned/fixture.ts',
+      'layers/base/app/lib/fixture.ts',
       '/* the answer */\nexport const answer = 42;\n'
     );
 
@@ -101,7 +94,7 @@ describe('comments', () => {
 
   it('rejects a JSDoc block on an export', async () => {
     const messages = await lintComments(
-      'layers/base/cleaned/fixture.ts',
+      'layers/base/app/lib/fixture.ts',
       '/**\n * The answer.\n */\nexport const answer = 42;\n'
     );
 
@@ -110,7 +103,7 @@ describe('comments', () => {
 
   it('allows a why: comment in a TypeScript file', async () => {
     const messages = await lintComments(
-      'layers/base/cleaned/fixture.ts',
+      'layers/base/app/lib/fixture.ts',
       '// why: SQLite reuses the highest rowid after a delete\nexport const answer = 42;\n'
     );
 
@@ -119,7 +112,7 @@ describe('comments', () => {
 
   it('rejects an HTML comment in a Vue template', async () => {
     const messages = await lintComments(
-      'layers/base/cleaned/FixtureCard.vue',
+      'layers/base/app/components/FixtureCard.vue',
       '<template>\n  <!-- the answer -->\n  <p>42</p>\n</template>\n'
     );
 
@@ -128,7 +121,7 @@ describe('comments', () => {
 
   it('rejects a comment in a Vue script block', async () => {
     const messages = await lintComments(
-      'layers/base/cleaned/FixtureCard.vue',
+      'layers/base/app/components/FixtureCard.vue',
       '<script lang="ts" setup>\n// the answer\nconst answer = 42;\n</script>\n\n<template>\n  <p>{{ answer }}</p>\n</template>\n'
     );
 
@@ -137,7 +130,7 @@ describe('comments', () => {
 
   it('allows a why: comment in a Vue template', async () => {
     const messages = await lintComments(
-      'layers/base/cleaned/FixtureCard.vue',
+      'layers/base/app/components/FixtureCard.vue',
       '<template>\n  <!-- why: Safari drops the gap otherwise -->\n  <p>42</p>\n</template>\n'
     );
 
@@ -146,7 +139,7 @@ describe('comments', () => {
 
   it('rejects a comment in a CSS file', async () => {
     const messages = await lintComments(
-      'layers/base/cleaned/fixture.css',
+      'layers/base/app/assets/css/fixture.css',
       '/* the brand colour */\n.brand {\n  color: red;\n}\n'
     );
 
@@ -155,34 +148,34 @@ describe('comments', () => {
 
   it('allows a why: comment in a CSS file', async () => {
     const messages = await lintComments(
-      'layers/base/cleaned/fixture.css',
+      'layers/base/app/assets/css/fixture.css',
       '/* why: contrast stays above 4.5:1 on the card */\n.brand {\n  color: red;\n}\n'
     );
 
     expect(messages).toEqual([]);
   });
 
-  it('allows a comment in a file outside the cleaned areas', async () => {
+  it('rejects a comment in a new file anywhere in the repo', async () => {
     const messages = await lintImport(
-      'uncleaned/fixture.ts',
+      'scripts/new-tool/fixture.ts',
       '// the answer\nexport const answer = 42;\n'
     );
 
-    expect(messages).toEqual([]);
+    expect(messages).toEqual([expect.stringContaining('ADR-0008')]);
   });
 });
 
 describe('tool directives', () => {
   it('allows a directive that gives its reason', async () => {
     const messages = await lintComments(
-      'layers/base/cleaned/fixture.ts',
+      'layers/base/app/lib/fixture.ts',
       '// eslint-disable-next-line @typescript-eslint/no-explicit-any -- the payload is untyped JSON\nexport const payload: any = {};\n'
     );
 
     expect(messages).toEqual([]);
   });
 
-  it('rejects a directive without a reason, outside the cleaned areas too', async () => {
+  it('rejects a directive without a reason', async () => {
     const messages = await lintImport(
       'layers/base/app/lib/fixture.ts',
       '// eslint-disable-next-line @typescript-eslint/no-explicit-any\nexport const payload: any = {};\n'
@@ -202,7 +195,7 @@ describe('tool directives', () => {
 
   it('treats a line comment that starts with global as a comment', async () => {
     const messages = await lintComments(
-      'layers/base/cleaned/fixture.ts',
+      'layers/base/app/lib/fixture.ts',
       '// global $fetch drops cookies\nexport const answer = 42;\n'
     );
 

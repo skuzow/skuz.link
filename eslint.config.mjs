@@ -113,31 +113,6 @@ const layerBoundaries = LAYERS_LOWEST_FIRST.flatMap((layer, index) => {
   ];
 });
 
-const CLEANED_AREAS = [
-  'layers/base/**',
-  'server/**',
-  'nuxt.config.ts',
-  'eslint.config.mjs',
-  'eslint.config.test.ts',
-  'vitest.config.ts',
-  'layers/auth/**',
-  'layers/links/server/**',
-  'layers/links/shared/**',
-  'layers/links/scripts/**',
-  'layers/links/nuxt.config.ts',
-  'layers/links/app/constants/world-grid.constant.ts',
-  'scripts/lighthouse/**',
-  'app/**',
-  'layers/links/app/components/**',
-  'layers/links/app/composables/**',
-  'layers/links/app/constants/form.constant.ts',
-  'layers/links/app/constants/links.constant.ts',
-  'layers/links/app/lib/**',
-  'layers/links/app/pages/**',
-  'layers/links/app/repository/**',
-  'layers/links/app/testing/**'
-];
-
 const COMMENT_MESSAGE =
   'Comments are banned (ADR-0008): move this into a name, a test, an ADR or the glossary, or delete it. Start it with `why:` only if it holds a reason the code cannot show.';
 
@@ -226,13 +201,11 @@ export default withNuxt(
       reportUnusedDisableDirectives: 'error',
       reportUnusedInlineConfigs: 'error'
     },
-    rules: { 'skuz/directive-reason': 'error' }
+    rules: {
+      'skuz/directive-reason': 'error',
+      'skuz/no-comments': 'error'
+    }
   },
-  ...CLEANED_AREAS.map((area) => ({
-    name: `skuz/no-comments/${area}`,
-    files: [area],
-    rules: { 'skuz/no-comments': 'error' }
-  })),
   {
     name: 'skuz/css',
     files: ['**/*.css'],
