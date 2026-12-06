@@ -1,6 +1,4 @@
 import { readFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -11,6 +9,7 @@ import {
   namedContents,
   ogContents
 } from '@/testing/head';
+import { icoImageSizes, pngSize, publicFile } from '@/testing/iconFiles';
 import App from './app.vue';
 
 let mounted: Awaited<ReturnType<typeof mountSuspended>> | undefined;
@@ -41,32 +40,6 @@ const pages = [
   ['/privacy', '/es/privacidad'],
   ['/terms', '/es/terminos']
 ] as const;
-
-// the static file a browser gets for an address the head links
-const publicFile = (href: string) =>
-  join(dirname(fileURLToPath(import.meta.url)), '../public', href);
-
-// the width and height of each image in an ICO's directory, where 0 means 256
-const icoImageSizes = async (file: string) => {
-  const ico = await readFile(file);
-  expect([ico.readUInt16LE(0), ico.readUInt16LE(2)]).toEqual([0, 1]);
-
-  return Array.from({ length: ico.readUInt16LE(4) }, (_, index) => {
-    const entry = 6 + index * 16;
-    return [ico[entry] || 256, ico[entry + 1] || 256];
-  });
-};
-
-// the width and height in a PNG's header, after it checks the signature
-const pngSize = async (file: string) => {
-  const png = await readFile(file);
-  expect(png.subarray(0, 8)).toEqual(
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
-  );
-  expect(png.toString('ascii', 12, 16)).toBe('IHDR');
-
-  return [png.readUInt32BE(16), png.readUInt32BE(20)];
-};
 
 const addresses = pages.flatMap(([en, es]) => [
   { path: en, en, es, locale: 'en_US', alternate: 'es_ES' },
@@ -146,43 +119,6 @@ describe('page head', () => {
         );
       });
 
-      it('links an ICO that holds a 16px and a 32px image', async () => {
-        await mountApp(path);
-
-        await vi.waitFor(() =>
-          expect(iconLinks().map(({ href }) => href)).toContain('/favicon.ico')
-        );
-        expect(await icoImageSizes(publicFile('/favicon.ico'))).toEqual([
-          [16, 16],
-          [32, 32]
-        ]);
-      });
-
-      it('links a 180px PNG as its Apple touch icon', async () => {
-        await mountApp(path);
-
-        await vi.waitFor(() =>
-          expect(iconLinks().map(({ href }) => href)).toContain(
-            '/apple-touch-icon.png'
-          )
-        );
-        expect(await pngSize(publicFile('/apple-touch-icon.png'))).toEqual([
-          180, 180
-        ]);
-      });
-
-      it('links an SVG image as its SVG icon', async () => {
-        await mountApp(path);
-
-        await vi.waitFor(() =>
-          expect(iconLinks().map(({ href }) => href)).toContain('/favicon.svg')
-        );
-        const svg = await readFile(publicFile('/favicon.svg'), 'utf8');
-        expect(svg).toMatch(
-          /^<svg\s[^>]*xmlns="http:\/\/www\.w3\.org\/2000\/svg"/
-        );
-      });
-
       it('names its language and the other one for share cards', async () => {
         await mountApp(path);
 
@@ -193,6 +129,39 @@ describe('page head', () => {
       });
     }
   );
+});
+
+// each icon file the head links, and what its header must hold
+const iconFiles = [
+  [
+    '/favicon.ico',
+    'an ICO with a 16px and a 32px image',
+    async (file: string) =>
+      expect(await icoImageSizes(file)).toEqual([
+        { width: 16, height: 16 },
+        { width: 32, height: 32 }
+      ])
+  ],
+  [
+    '/apple-touch-icon.png',
+    'a 180px PNG',
+    async (file: string) =>
+      expect(await pngSize(file)).toEqual({ width: 180, height: 180 })
+  ],
+  [
+    '/favicon.svg',
+    'an SVG image',
+    async (file: string) =>
+      expect(await readFile(file, 'utf8')).toMatch(
+        /^<svg\s[^>]*xmlns="http:\/\/www\.w3\.org\/2000\/svg"/
+      )
+  ]
+] as const;
+
+describe('icon files', () => {
+  it.each(iconFiles)('serves %s as %s', async (href, _, check) => {
+    await check(publicFile(href));
+  });
 });
 
 // each public page's title in its English and its Spanish address
