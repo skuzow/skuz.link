@@ -1,8 +1,12 @@
+import { readFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   canonicalLinks,
   hreflangLinks,
+  iconLinks,
   jsonLdBlocks,
   namedContents,
   ogContents
@@ -37,6 +41,21 @@ const pages = [
   ['/privacy', '/es/privacidad'],
   ['/terms', '/es/terminos']
 ] as const;
+
+// the static file a browser gets for an address the head links
+const publicFile = (href: string) =>
+  join(dirname(fileURLToPath(import.meta.url)), '../public', href);
+
+// the width and height of each image in an ICO's directory, where 0 means 256
+const icoImageSizes = async (file: string) => {
+  const ico = await readFile(file);
+  expect([ico.readUInt16LE(0), ico.readUInt16LE(2)]).toEqual([0, 1]);
+
+  return Array.from({ length: ico.readUInt16LE(4) }, (_, index) => {
+    const entry = 6 + index * 16;
+    return [ico[entry] || 256, ico[entry + 1] || 256];
+  });
+};
 
 const addresses = pages.flatMap(([en, es]) => [
   { path: en, en, es, locale: 'en_US', alternate: 'es_ES' },
@@ -87,6 +106,39 @@ describe('page head', () => {
           )
         );
         expect(hreflangLinks()).toHaveLength(3);
+      });
+
+      it('names the 32px ICO and the SVG as its icons', async () => {
+        await mountApp(path);
+
+        await vi.waitFor(() =>
+          expect(iconLinks()).toEqual([
+            {
+              rel: 'icon',
+              href: '/favicon.ico',
+              type: null,
+              sizes: '32x32'
+            },
+            {
+              rel: 'icon',
+              href: '/favicon.svg',
+              type: 'image/svg+xml',
+              sizes: null
+            }
+          ])
+        );
+      });
+
+      it('links an ICO that holds a 16px and a 32px image', async () => {
+        await mountApp(path);
+
+        await vi.waitFor(() =>
+          expect(iconLinks().map(({ href }) => href)).toContain('/favicon.ico')
+        );
+        expect(await icoImageSizes(publicFile('/favicon.ico'))).toEqual([
+          [16, 16],
+          [32, 32]
+        ]);
       });
 
       it('names its language and the other one for share cards', async () => {

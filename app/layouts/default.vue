@@ -54,15 +54,16 @@ useHead({
     lang: locale
   },
   link: [
+    // for browsers and crawlers without SVG icons; sizes keeps Chrome on the SVG
+    {
+      rel: 'icon',
+      href: '/favicon.ico',
+      sizes: '32x32'
+    },
     {
       rel: 'icon',
       type: 'image/svg+xml',
       href: '/favicon.svg'
-    },
-    {
-      rel: 'mask-icon',
-      href: '/favicon.svg',
-      color: '#FFFFFF'
     },
 
     // the address robots.txt gives, on https://skuz.link from every build
