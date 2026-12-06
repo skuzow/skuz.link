@@ -30,7 +30,7 @@ const props = withDefaults(defineProps<Props>(), {
     :class="cn(buttonVariants({ variant, size }), props.class)"
   >
     <template v-if="loading">
-      <!-- opacity, not visibility: the label holds the width and still names the button -->
+      <!-- why: visibility: hidden would drop the label from the button's accessible name -->
       <span class="inline-flex items-center gap-2 opacity-0"><slot /></span>
       <span
         class="absolute inset-0 flex items-center justify-center pb-[inherit]"

@@ -7,8 +7,7 @@ import { configDefaults, defineConfig } from 'vitest/config';
 const resolvePath = (path: string) =>
   fileURLToPath(new URL(path, import.meta.url));
 
-const projectAliases = [
-  // mirrors the #layers/<name> aliases Nuxt creates for every layer
+const layerAliases = [
   { find: /^#layers\/([\w-]+)/, replacement: `${resolvePath('./layers')}/$1` }
 ];
 
@@ -17,7 +16,7 @@ export default defineConfig({
     projects: [
       {
         resolve: {
-          alias: projectAliases
+          alias: layerAliases
         },
         test: {
           name: 'unit',
@@ -25,7 +24,6 @@ export default defineConfig({
           include: [
             '{app,shared}/**/*.test.ts',
             'layers/*/{app,shared}/**/*.test.ts',
-            // lint fixtures for the layer boundary rules
             'eslint.config.test.ts'
           ],
           exclude: [...configDefaults.exclude, '**/*.nuxt.test.ts']
@@ -34,12 +32,11 @@ export default defineConfig({
       {
         resolve: {
           alias: [
-            ...projectAliases,
+            ...layerAliases,
             { find: '~~', replacement: resolvePath('.') }
           ]
         },
         plugins: [
-          // replays Nitro auto-imports so server files load unchanged
           Unimport.vite({
             imports: [
               ...Object.keys(h3).map((name) => ({ name, from: 'h3' })),
@@ -67,7 +64,7 @@ export default defineConfig({
             NUXT_GITHUB_CLIENT_SECRET: 'test-github-client-secret',
             WRANGLER_SEND_METRICS: 'false'
           },
-          // local D1 and cache run in a workerd process per test file
+          // why: each test file starts its own workerd process for the local D1 and cache
           testTimeout: 30_000,
           hookTimeout: 60_000
         }

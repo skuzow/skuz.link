@@ -5,7 +5,7 @@ import { Toaster as Sonner } from 'vue-sonner';
 
 const props = defineProps<ToasterProps>();
 
-// unstyled: vue-sonner's own rules aren't in a layer, so they'd beat every utility
+// why: vue-sonner's own rules sit outside any cascade layer, so they would beat every utility
 const toastOptions: ToasterProps['toastOptions'] = {
   unstyled: true,
   classes: {

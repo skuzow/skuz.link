@@ -164,7 +164,7 @@ describe('comments', () => {
 
   it('allows a comment in a file outside the cleaned areas', async () => {
     const messages = await lintImport(
-      'layers/base/app/lib/fixture.ts',
+      'uncleaned/fixture.ts',
       '// the answer\nexport const answer = 42;\n'
     );
 

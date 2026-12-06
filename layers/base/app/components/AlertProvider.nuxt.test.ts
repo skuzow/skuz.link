@@ -28,7 +28,7 @@ const openAlert = async (danger = false) => {
     expect(document.body.textContent).toContain('Delete this?')
   );
 
-  // wrapped, because returning the promise itself would wait for its answer
+  // why: an async function adopts a returned promise, so the bare answer would block until the alert is answered
   return { answer };
 };
 
@@ -60,7 +60,7 @@ const expectAnswerButtons = (danger: boolean) => {
 };
 
 afterEach(() => {
-  // unmount before resetting state, or Vue patches the cleared body
+  // why: Vue patches the DOM it mounted, so clearing the body first breaks the unmount
   mounted?.unmount();
   document.body.innerHTML = '';
   media.isDesktop = false;

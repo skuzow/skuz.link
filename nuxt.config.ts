@@ -5,8 +5,6 @@ import { generateRuntimeConfig } from './layers/base/server/platform/runtimeConf
 
 const sectionNumber = /^(\d+)\.\s*/;
 
-// "## 1. Quién gestiona skuz.link" gets the id "quien-gestiona-skuz-link":
-// no section number, so links survive renumbering, and no accents to escape
 const slugifyHeading = (heading: string) =>
   heading
     .replace(sectionNumber, '')
@@ -16,7 +14,6 @@ const slugifyHeading = (heading: string) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
 
-// https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
   compatibilityDate: '2026-10-23',
   devtools: { enabled: true },
@@ -35,7 +32,6 @@ export default defineNuxtConfig({
   },
 
   i18n: {
-    // canonical and hreflang addresses name the site, never the request's host
     baseUrl: SITE_URL,
     defaultLocale: 'en',
     locales: [
@@ -61,16 +57,13 @@ export default defineNuxtConfig({
   robots: {
     disallow: ['/links']
   },
-  // one sitemap at /sitemap.xml, with every page's en, es and x-default
-  // alternates. Per-locale sitemaps would put an index there, which the
-  // module answers with an HTML refresh that search engines don't follow
+  // why: per-locale sitemaps put an index at /sitemap.xml, which the module answers with an HTML refresh search engines don't follow
   sitemap: {
     sitemaps: false
   },
 
   runtimeConfig: generateRuntimeConfig(),
 
-  // the legal texts compile from Markdown at build time, so no parser ships
   vite: {
     vue: {
       include: [/\.vue$/, /\.md$/]
@@ -79,11 +72,8 @@ export default defineNuxtConfig({
       Markdown({
         wrapperDiv: false,
         markdownItSetup: (md) => {
-          // anchor ids, so a single section can be linked
           md.core.ruler.push('heading_ids', (state) => {
-            // the numbered sections in order, for the "On this page" index.
-            // The plugin exports each frontmatter key, so pages import them
-            // as `sections` and the index renders on the server
+            // why: unplugin-vue-markdown exports each frontmatter key, so pages import the index as `sections`
             const sections: LegalSection[] = [];
             state.env.frontmatter = { ...state.env.frontmatter, sections };
 
@@ -94,7 +84,6 @@ export default defineNuxtConfig({
               const id = slugifyHeading(inline.content);
               token.attrSet('id', id);
 
-              // "## 2. What I process" gets its number as a label, "/ 02"
               const number = sectionNumber.exec(inline.content)?.[1];
               const text = inline.children?.[0];
               if (token.tag !== 'h2' || !number || !text) return;
@@ -102,7 +91,6 @@ export default defineNuxtConfig({
               text.content = text.content.replace(sectionNumber, '');
               const paddedNumber = number.padStart(2, '0');
 
-              // the title as the heading shows it, typographer quotes included
               const title = (inline.children ?? [])
                 .map((child) => child.content)
                 .join('');
