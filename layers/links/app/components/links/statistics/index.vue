@@ -9,25 +9,17 @@ import { LINKS_ROUTE } from '#layers/links/app/constants/links.constant';
 import { linkHueStyle } from '#layers/links/app/lib/slugMark';
 import ArrowLeftIcon from '~icons/pixelarticons/arrow-left';
 
-// on a first load from inside the app, the Link, the figures and the Clicks
-// are each missing until they land, and Skeletons stand in for them
 const props = defineProps<{
   link?: Link;
   statistics?: LinkStatistics;
   clicks?: Click[];
   hasMore: boolean;
-  // the figures and the first page load again
   loading: boolean;
-  // only the first page loads again, for a new country
   filtering: boolean;
   loadingMore: boolean;
-  // the country whose Clicks the list shows, if any
   country?: string;
-  // the Clicks the last refresh brought in, which flash on top
   fresh: ReadonlySet<number>;
-  // the tab is hidden, so nothing refreshes
   paused: boolean;
-  // the refreshes that have landed
   refreshes: number;
 }>();
 
@@ -40,8 +32,6 @@ defineEmits<{
 const range = defineModel<ClickRange>('range', { required: true });
 const bots = defineModel<boolean>('bots', { required: true });
 
-// the Clicks the list can show: the range's, or the picked country's;
-// unknown until the figures land
 const total = computed(() => {
   if (!props.statistics) return undefined;
 
@@ -52,8 +42,6 @@ const total = computed(() => {
     : props.statistics.rangeClicks;
 });
 
-// the whole page takes its Slug mark's colour in place of cyan, once there
-// is a Link to take it from
 const hueStyle = computed(() =>
   props.link ? linkHueStyle(props.link.slug) : undefined
 );
@@ -91,7 +79,6 @@ const hueStyle = computed(() =>
       <LinksStatisticsBotsToggle v-model="bots" />
     </div>
 
-    <!-- it keeps its last state while new figures load -->
     <LinksStatisticsCountries
       :statistics="statistics"
       :picked="country"

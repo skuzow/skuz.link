@@ -1,6 +1,5 @@
 export const LINKS_ROUTE: string = '/links';
 
-// how often Statistics brings in new Clicks while its tab shows
 export const STATISTICS_REFRESH_MS: number = 30_000;
 
 export const LINKS_GRID_LIST_CLASS: string =

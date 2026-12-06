@@ -127,7 +127,15 @@ const CLEANED_AREAS = [
   'layers/links/nuxt.config.ts',
   'layers/links/app/constants/world-grid.constant.ts',
   'scripts/lighthouse/**',
-  'app/**'
+  'app/**',
+  'layers/links/app/components/**',
+  'layers/links/app/composables/**',
+  'layers/links/app/constants/form.constant.ts',
+  'layers/links/app/constants/links.constant.ts',
+  'layers/links/app/lib/**',
+  'layers/links/app/pages/**',
+  'layers/links/app/repository/**',
+  'layers/links/app/testing/**'
 ];
 
 const COMMENT_MESSAGE =

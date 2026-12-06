@@ -8,7 +8,6 @@ import { countryName } from '#layers/links/app/lib/country';
 
 const props = defineProps<{
   click: Click;
-  // brought in by the last refresh, so it flashes once
   fresh: boolean;
 }>();
 
@@ -20,8 +19,6 @@ const name = computed(() => countryName(country.value, locale.value));
 </script>
 
 <template>
-  <!-- the cells flash in a table; below md the row is a flex box, so it
-       flashes whole and the gaps between its cells flash too -->
   <tr
     :class="[
       'border-b last:border-b-0 max-md:flex max-md:flex-wrap max-md:items-center max-md:gap-x-3 max-md:gap-y-0.5 max-md:px-4 max-md:py-3',
@@ -33,7 +30,6 @@ const name = computed(() => countryName(country.value, locale.value));
     >
       <LinksStatisticsClickTime :date="click.createdAt" />
     </td>
-    <!-- below md, Where fills the first line so From starts the second -->
     <td
       class="truncate px-3 py-2.5 max-md:block max-md:min-w-0 max-md:grow max-md:basis-[calc(100%-8rem-0.75rem)] max-md:p-0"
     >
@@ -47,7 +43,7 @@ const name = computed(() => countryName(country.value, locale.value));
         <span v-if="isUnknown" class="text-faint-foreground truncate">
           {{ $t('links.statistics.clicks.unknown') }}
         </span>
-        <!-- one line, so no space slips in before the comma -->
+        <!-- why: Vue keeps a line break between inline elements as a space, which would land before the comma -->
         <!-- prettier-ignore -->
         <span v-else class="truncate">{{ click.city ?? name }}<span v-if="click.region" class="text-muted-foreground">, {{ click.region }}</span></span>
       </span>

@@ -38,7 +38,6 @@ const mountClosedDialog = async (
 const mountDialog = async (link: ReturnType<typeof makeLink> | null = null) => {
   const { wrapper, onSuccess, onUpdateOpen } = await mountClosedDialog(link);
 
-  // the dialog only mounts its form when it opens
   await wrapper.setProps({ open: true });
   await flushPromises();
 
@@ -86,8 +85,8 @@ const pressOutside = () =>
     .querySelector('[data-slot="dialog-overlay"]')
     ?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
 
-// longer than the 5ms vee-validate debounces its validation by
-const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+const outlastValidationDebounce = () =>
+  new Promise((resolve) => setTimeout(resolve, 20));
 
 const dialogHue = () =>
   document.body
@@ -121,14 +120,13 @@ describe('LinksFormDialog', () => {
   ])('opens without validation errors when %s', async (_, link) => {
     const { wrapper } = await mountClosedDialog(link);
 
-    // the page sits for a moment before anyone opens the dialog
-    await settle();
+    await outlastValidationDebounce();
     await wrapper.setProps({ open: true });
 
     expect(document.body.querySelector('[role="dialog"]')).not.toBeNull();
     expect(formMessage()).toBeNull();
 
-    await settle();
+    await outlastValidationDebounce();
 
     expect(formMessage()).toBeNull();
   });
@@ -141,7 +139,7 @@ describe('LinksFormDialog', () => {
     await vi.waitFor(() => expect(formMessage()).not.toBeNull());
 
     await wrapper.setProps({ open: false });
-    await settle();
+    await outlastValidationDebounce();
 
     expect(document.body.querySelector('[role="dialog"]')).toBeNull();
 
@@ -149,7 +147,7 @@ describe('LinksFormDialog', () => {
 
     expect(formMessage()).toBeNull();
 
-    await settle();
+    await outlastValidationDebounce();
 
     expect(formMessage()).toBeNull();
     expect(input('slug').value).toBe('');
@@ -162,9 +160,9 @@ describe('LinksFormDialog', () => {
     );
 
     await wrapper.setProps({ open: false });
-    await settle();
+    await outlastValidationDebounce();
     await wrapper.setProps({ open: true, link: other });
-    await settle();
+    await outlastValidationDebounce();
 
     expect(input('slug').value).toBe('other-slug');
 
@@ -282,9 +280,9 @@ describe('LinksFormDialog', () => {
       expect(submitButton()?.getAttribute('aria-busy')).toBe('true')
     );
 
-    await settle();
+    await outlastValidationDebounce();
     dismiss();
-    await settle();
+    await outlastValidationDebounce();
 
     expect(onUpdateOpen).not.toHaveBeenCalled();
     expect(cancelButton()?.disabled).toBe(true);
@@ -294,7 +292,7 @@ describe('LinksFormDialog', () => {
     await vi.waitFor(() => expect(cancelButton()?.disabled).toBe(false));
 
     dismiss();
-    await settle();
+    await outlastValidationDebounce();
 
     expect(onUpdateOpen).toHaveBeenCalledWith(false);
   });

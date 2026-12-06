@@ -5,8 +5,6 @@ const bots = defineModel<boolean>({ required: true });
 </script>
 
 <template>
-  <!-- pressed, it takes the accent fill and keeps its icon lit, so the state
-       shows in more than color -->
   <UiButton
     variant="outline"
     :aria-pressed="bots"

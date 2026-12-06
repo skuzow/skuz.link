@@ -26,11 +26,9 @@ describe('LinksDotMap', () => {
     const wrapper = await mountMap();
     const country = (code: string) => wrapper.find(`[data-country="${code}"]`);
 
-    // ceil(4 × ln(1 + n) / ln(1 + 118)) is 4 for 118 and 2 for 3
     expect(country('ES').attributes('fill-opacity')).toBe('1');
     expect(country('US').attributes('fill-opacity')).toBe('0.64');
     expect(country('ES').classes()).toContain('fill-signal');
-    // land with no Clicks is drawn as land, in no step
     expect(country('FR').attributes('fill-opacity')).toBeUndefined();
     expect(country('FR').classes()).toContain('fill-border-strong');
   });

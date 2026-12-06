@@ -5,7 +5,7 @@ import { TooltipProvider } from '#layers/base/app/components/ui/tooltip';
 import type { Link } from '#layers/links/shared/domain/link.type';
 import { makeLink } from '#layers/links/app/testing/fixtures';
 import Links from './index.vue';
-// beside the component, because Nuxt would route a test file in pages/
+// why: Nuxt would route a test file in pages/, so the page's test sits beside the component
 import LinksPage from '#layers/links/app/pages/links/index.vue';
 
 const getLinks = vi.fn((): Link[] => []);
@@ -16,7 +16,6 @@ const mounted: { unmount: () => void }[] = [];
 
 const mountLinks = async () => {
   const wrapper = await mountSuspended(
-    // the root layout provides this in the app
     { render: () => h(TooltipProvider, () => h(Links)) },
     { attachTo: document.body }
   );
@@ -35,7 +34,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  // clearing the Links would otherwise re-render a tree the next line removes
   mounted.splice(0).forEach((wrapper) => wrapper.unmount());
   document.body.innerHTML = '';
 });
@@ -112,7 +110,6 @@ describe('Links', () => {
       expect(wrapper.text()).not.toContain('No links yet');
       expect(wrapper.text()).not.toContain('Try a different slug.');
 
-      // the region holds the only copy of the message, and no sighted User sees it
       expect(liveRegion(wrapper).text()).toBe('No links found');
       expect(wrapper.text().match(/No links found/g)).toHaveLength(1);
     });

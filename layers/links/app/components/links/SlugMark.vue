@@ -3,7 +3,6 @@ import { slugMark } from '#layers/links/app/lib/slugMark';
 
 const props = defineProps<{
   slug: string;
-  // without its hue: the mark takes the colour around it
   plain?: boolean;
 }>();
 

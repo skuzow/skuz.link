@@ -28,7 +28,7 @@ const {
         @edit="openEdit"
         @delete="deleteLink"
       />
-      <!-- here before the results change, or screen readers miss the message -->
+      <!-- why: screen readers announce a live region only if it exists before its text changes -->
       <p class="sr-only" aria-live="polite">
         {{ hasFilteredLinks ? '' : $t('links.search.empty.title') }}
       </p>

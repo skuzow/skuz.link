@@ -6,16 +6,10 @@ import ChevronDownIcon from '~icons/pixelarticons/chevron-down';
 import CloseIcon from '~icons/pixelarticons/close';
 
 const props = defineProps<{
-  // missing on a first load, until the first page lands
   clicks?: Click[];
-  // the Clicks the last refresh brought in, which flash
   fresh: ReadonlySet<number>;
-  // the Clicks in the range, or the picked country's, of which these are
-  // the first; unknown until the figures land
   total?: number;
-  // the country these Clicks are filtered to, if any
   country?: string;
-  // whether another page follows the Clicks shown
   hasMore: boolean;
   loading: boolean;
   loadingMore: boolean;
@@ -37,7 +31,7 @@ const countryLabel = computed(() =>
   props.country ? name(props.country) : null
 );
 
-// empty on load, so a screen reader hears only the changes
+// why: a live region that holds text on load is read out, so it starts empty to announce only changes
 const announcement = shallowRef('');
 
 watch(countryLabel, (label) => {
@@ -71,7 +65,6 @@ const HEADER_CLASS =
         <span class="truncate">{{ countryLabel }}</span>
         <CloseIcon aria-hidden="true" class="size-3 shrink-0" />
       </button>
-      <!-- on a first load, until both the Clicks and their total land -->
       <UiSkeleton
         v-if="!clicks || total === undefined"
         class="ml-auto h-[11px] w-14"
@@ -97,7 +90,6 @@ const HEADER_CLASS =
       {{ $t('links.statistics.clicks.empty') }}
     </p>
 
-    <!-- below md each Click stacks, and the head stays for screen readers only -->
     <table
       v-else
       :aria-busy="isBusy"
@@ -126,9 +118,6 @@ const HEADER_CLASS =
         </tr>
       </thead>
       <tbody class="max-md:block">
-        <!-- laid out as a Click row, with a 13px block in each cell's 21px
-             line, so a Skeleton row is as tall as a Click row: two lines
-             below md -->
         <template v-if="isBusy">
           <tr
             v-for="index in 4"

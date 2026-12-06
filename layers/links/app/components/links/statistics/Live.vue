@@ -1,16 +1,13 @@
 <script lang="ts" setup>
 defineProps<{
-  // the tab is hidden, so nothing refreshes
   paused: boolean;
-  // the refreshes that have landed; each one blinks the LED once
   refreshes: number;
 }>();
 </script>
 
 <template>
   <span class="ml-auto inline-flex items-center gap-2">
-    <!-- a new LED for each refresh, so the blink plays again; none on load -->
-    <!-- dark while paused: no glow, even in dark -->
+    <!-- why: a CSS animation plays once per element, so each refresh keys a new LED to blink again -->
     <span
       :key="refreshes"
       aria-hidden="true"
