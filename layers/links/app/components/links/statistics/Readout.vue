@@ -7,11 +7,9 @@ import type { HTMLAttributes } from 'vue';
 import { cn } from '#layers/base/app/lib/utils';
 
 const props = defineProps<{
-  // missing on a first load, until the figures land
   statistics?: LinkStatistics;
   range: ClickRange;
   loading: boolean;
-  // two by two at every width, as in a panel too narrow for four across
   square?: boolean;
   class?: HTMLAttributes['class'];
 }>();
@@ -20,8 +18,6 @@ const { t, n } = useI18n();
 
 const isBusy = computed(() => props.loading || !props.statistics);
 
-// each key is real while its value loads, so the first already names the
-// range
 const figures = computed(() => {
   const statistics = props.statistics;
 
@@ -50,7 +46,6 @@ const figures = computed(() => {
 </script>
 
 <template>
-  <!-- two by two below md, split by hairlines -->
   <dl
     :aria-busy="isBusy"
     :class="

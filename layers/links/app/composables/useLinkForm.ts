@@ -5,9 +5,7 @@ import { toast } from 'vue-sonner';
 import { LinkFormInput } from '#layers/links/app/constants/form.constant';
 import { LinkInputSchema } from '#layers/links/shared/domain/link.schema';
 
-// call this where the fields render, and render them for one Link only: while
-// no field is rendered, vee-validate's silent validation stores its errors, and
-// they show on the fields once they mount
+// why: vee-validate's silent validation stores errors while no field is rendered and shows them once they mount, so call this where the fields render, for one Link only
 export const useLinkForm = (options: {
   link?: Link | null;
   onSuccess: () => void | Promise<void>;

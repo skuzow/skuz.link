@@ -7,15 +7,10 @@ import {
   mapStepOpacity
 } from '#layers/links/app/lib/worldMap';
 
-// a picture of countries by their Clicks; a consumer that wants a pointer
-// listens on the svg, which takes the consumer's attributes
 const props = defineProps<{
   label: string;
-  // Unknown has no dots, so it never shows here
   countryClicks: CountryClicks[];
-  // the Clicks that light the top step
   max: number;
-  // countries drawn in full while the rest dim
   highlighted?: string[];
 }>();
 
@@ -43,8 +38,6 @@ const isHighlighted = (code: string) =>
     class="block h-auto w-full"
     shape-rendering="crispEdges"
   >
-    <!-- a highlighted country dims the rest: in dark, bone's top step is
-         close to foreground, so its fill alone wouldn't show -->
     <path
       v-for="country in countries"
       :key="country.code"

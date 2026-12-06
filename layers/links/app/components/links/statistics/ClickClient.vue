@@ -8,7 +8,6 @@ const props = defineProps<{
 
 const { t } = useI18n();
 
-// browsers and systems are names; Other and the kinds of device are words
 const TRANSLATED_VALUES: Record<string, string> = {
   [CLICK_OTHER]: 'links.statistics.clicks.other',
   Desktop: 'links.statistics.clicks.device.desktop',

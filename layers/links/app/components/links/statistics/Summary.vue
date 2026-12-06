@@ -4,11 +4,8 @@ import ArrowRightIcon from '~icons/pixelarticons/arrow-right';
 import CopyIcon from '~icons/pixelarticons/copy';
 
 defineProps<{
-  // missing until it lands, when the app held no copy of it
   link?: Link;
-  // the tab is hidden, so nothing refreshes
   paused: boolean;
-  // the refreshes that have landed
   refreshes: number;
 }>();
 
@@ -18,7 +15,6 @@ const { copyShortUrl } = useLinkCopy();
 <template>
   <UiCard :aria-busy="!link">
     <UiCardHeader class="flex-wrap gap-y-1.5 py-1.5">
-      <!-- dark until there is a Link to take the colour from -->
       <span
         :class="[
           'led',
@@ -33,7 +29,6 @@ const { copyShortUrl } = useLinkCopy();
     <div class="flex min-w-0 items-center gap-5 p-5">
       <div class="min-w-0 flex-1">
         <div class="flex min-w-0 items-center gap-3">
-          <!-- each Skeleton keeps the box of what replaces it -->
           <h1 class="type-code sm:type-plate min-w-0 truncate">
             <template v-if="link">
               <span class="text-faint-foreground">skuz.link/</span>
@@ -72,7 +67,6 @@ const { copyShortUrl } = useLinkCopy();
       />
       <UiSkeleton v-else class="size-[33px] flex-none sm:size-[55px]" />
     </div>
-    <!-- the readout, under a hairline -->
     <slot />
   </UiCard>
 </template>

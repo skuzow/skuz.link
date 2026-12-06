@@ -115,7 +115,16 @@ const layerBoundaries = LAYERS.flatMap((layer, index) => {
   ];
 });
 
-const CLEANED_AREAS = [];
+const CLEANED_AREAS = [
+  'layers/links/app/components/**',
+  'layers/links/app/composables/**',
+  'layers/links/app/constants/form.constant.ts',
+  'layers/links/app/constants/links.constant.ts',
+  'layers/links/app/lib/**',
+  'layers/links/app/pages/**',
+  'layers/links/app/repository/**',
+  'layers/links/app/testing/**'
+];
 
 const COMMENT_MESSAGE =
   'Comments are banned (ADR-0008): move this into a name, a test, an ADR or the glossary, or delete it. Start it with `why:` only if it holds a reason the code cannot show.';

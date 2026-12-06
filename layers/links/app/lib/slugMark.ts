@@ -14,6 +14,9 @@ export interface SlugMark {
   cells: [number, number][];
 }
 
+const isNeverBlankCentre = (column: number, row: number) =>
+  column === 2 && row === 2;
+
 export const slugMark = (slug: string): SlugMark => {
   let hash = 0x811c9dc5;
   for (const char of slug.toLowerCase())
@@ -27,8 +30,10 @@ export const slugMark = (slug: string): SlugMark => {
   const cells: [number, number][] = [];
   for (let row = 0; row < 5; row++)
     for (let column = 0; column < 3; column++)
-      // the centre cell is always on, so no mark comes out blank
-      if ((bits >>> (row * 3 + column)) & 1 || (column === 2 && row === 2)) {
+      if (
+        (bits >>> (row * 3 + column)) & 1 ||
+        isNeverBlankCentre(column, row)
+      ) {
         cells.push([column, row]);
         if (column < 2) cells.push([4 - column, row]);
       }
