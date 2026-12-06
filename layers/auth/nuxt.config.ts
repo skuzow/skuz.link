@@ -1,8 +1,6 @@
-// daily at 03:00 UTC; Nitro runs a task only when the Cron Trigger that fires
-// carries exactly its schedule, so both come from this one value
+// why: Nitro runs a task only when the firing Cron Trigger carries exactly its schedule
 const SESSION_PURGE_CRON = '0 3 * * *';
 
-// https://nuxt.com/docs/guide/going-further/layers
 export default defineNuxtConfig({
   i18n: {
     locales: [
@@ -24,7 +22,6 @@ export default defineNuxtConfig({
     scheduledTasks: {
       [SESSION_PURGE_CRON]: ['auth:purge-sessions']
     },
-    // merged into the Worker's generated wrangler.json with wrangler.jsonc
     cloudflare: {
       wrangler: {
         triggers: {

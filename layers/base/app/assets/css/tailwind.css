@@ -2,7 +2,7 @@
 @import 'tw-animate-css';
 @plugin '@tailwindcss/typography';
 
-/* automatic detection only scans the root app, so scan every layer too */
+/* why: Tailwind's automatic detection only scans the root app, so scan every layer too */
 @source '../../../../*/app/**/*';
 
 @font-face {
@@ -61,7 +61,6 @@
     }
   }
 
-  /* dim for its whole run, then lit again in one step */
   @keyframes led-tick {
     0% {
       opacity: 0.2;
@@ -71,7 +70,6 @@
     }
   }
 
-  /* washed for its whole run, then clear in one step */
   @keyframes click-flash {
     0% {
       background: var(--signal-wash);
@@ -140,7 +138,7 @@
   --spacing-pixel-cell: var(--pixel-cell);
   --spacing-container: var(--container);
   --spacing-measure: var(--measure);
-  /* not --shadow-popover in the blocks below: it would reference itself here */
+  /* why: --shadow-popover set in the blocks below would reference itself here */
   --shadow-popover: var(--popover-shadow);
 }
 
@@ -239,7 +237,7 @@
   --popover-shadow: 0 8px 24px #00000066;
 }
 
-/* not text-*: cn would drop an unknown text-* class beside a text colour */
+/* why: tailwind-merge drops an unknown text-* class beside a text colour, so these are not named text-* */
 @utility type-display {
   font-family: var(--font-sans);
   font-size: 60px;
@@ -364,7 +362,7 @@
   text-transform: uppercase;
 }
 
-/* drop the cut on focus, because it would cut the outline off */
+/* why: clip-path cuts the focus outline off too, so focus drops the cut */
 @utility chamfer {
   clip-path: polygon(
     var(--chamfer) 0,
@@ -382,7 +380,6 @@
   }
 }
 
-/* an outline has no fill to carry the cut, so close each corner with a diagonal */
 @utility chamfer-lines {
   --cut-near: calc(var(--chamfer) * 0.7071);
   --cut-far: calc(var(--cut-near) + 1px);
@@ -401,9 +398,8 @@
       var(--cut-size) no-repeat border-box;
 }
 
-/* the artifact's LegalDocument: prose takes its colors from the tokens, in both themes */
 @utility legal-prose {
-  /* doubled, because prose sets these too and comes later in the sheet */
+  /* why: Tailwind Typography sets these too and comes later in the sheet, so the doubled class wins */
   &.prose {
     --tw-prose-body: var(--muted-foreground);
     --tw-prose-headings: var(--foreground);
@@ -421,7 +417,6 @@
     margin: 0 0 --spacing(4);
   }
 
-  /* the sticky header is 64px tall, so an anchor must clear it */
   & h2,
   & h3 {
     scroll-margin-top: --spacing(20);
@@ -434,7 +429,6 @@
     border-top: 1px solid var(--border);
   }
 
-  /* the section number, split off by the heading rule in nuxt.config.ts */
   & h2 > span {
     @apply type-eyebrow;
     display: block;
@@ -486,7 +480,6 @@
 
   & th {
     @apply type-chip;
-    /* chip's 11px would stack a wrapped header's lines on each other */
     line-height: 16px;
     color: var(--faint-foreground);
   }
@@ -500,27 +493,22 @@
     vertical-align: top;
   }
 
-  /* long cookie names and Spanish headers would push a phone screen sideways */
   & th,
   & td code {
     overflow-wrap: anywhere;
   }
 
-  /* a long name would stack in fragments beside columns of whole words */
   & td:first-child:has(> code) {
     min-width: --spacing(24);
   }
 }
 
-/* four columns of whole words don't fit the narrowest phones */
 @media (width < 375px) {
   .legal-prose td {
     overflow-wrap: anywhere;
   }
 }
 
-/* only pixel icons carry shape-rendering: the official logos never light */
-/* data-lit lights what isn't an icon, like a language code */
 @utility lit-icon {
   & svg[shape-rendering],
   & [data-lit] {
@@ -541,7 +529,6 @@
   }
 }
 
-/* the glow turns off in light */
 @utility led {
   display: inline-block;
   flex: none;
@@ -554,7 +541,6 @@
   }
 }
 
-/* a Link's own hue in place of cyan: its portalled surfaces need --link-hue too */
 @utility link-hue {
   --signal: var(--link-hue);
   --ring: var(--link-hue);
@@ -562,7 +548,7 @@
   --primary-foreground: var(--hue-foreground);
   --primary-hover: color-mix(in srgb, var(--link-hue) 85%, #000);
   --primary-edge: color-mix(in srgb, var(--link-hue) 60%, #000);
-  /* above 6%, the chip's text in lime, coral, mint and gold fails 4.5:1 */
+  /* why: above 6%, the chip's text in lime, coral, mint and gold fails 4.5:1 contrast */
   --signal-wash: color-mix(in srgb, var(--link-hue) 6%, transparent);
 
   @variant dark {
@@ -578,7 +564,6 @@
   body {
     @apply bg-background text-foreground antialiased;
   }
-  /* the browser's own clear X isn't pixel art: this is pixelarticons' close */
   input[type='search']::-webkit-search-cancel-button {
     appearance: none;
     width: 16px;

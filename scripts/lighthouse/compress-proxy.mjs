@@ -1,15 +1,8 @@
-// Sits in front of `wrangler dev` and compresses its responses as Cloudflare
-// does: Brotli when the browser accepts it, else gzip. Uncompressed, the
-// landing's HTML is 376 KB against 27 KB with Brotli. It serves plain HTTP/1.1
-// and keeps each request's Host header, so the Worker sees the address
-// Lighthouse opened.
 import { Agent, createServer, request } from 'node:http';
 import { pipeline } from 'node:stream';
 import { constants, createBrotliCompress, createGzip } from 'node:zlib';
 
-// the content types Cloudflare compresses:
-// https://developers.cloudflare.com/speed/optimization/content/compression/
-const COMPRESSIBLE = [
+const CLOUDFLARE_COMPRESSED_TYPES = [
   /^text\//i,
   /^application\/(?:javascript|x-javascript|json|xml|wasm)/i,
   /^application\/[\w.-]+\+(?:json|xml)/i,
@@ -18,11 +11,10 @@ const COMPRESSIBLE = [
 ];
 
 const isCompressible = (type) =>
-  COMPRESSIBLE.some((pattern) => pattern.test(type));
+  CLOUDFLARE_COMPRESSED_TYPES.some((pattern) => pattern.test(type));
 
-// production's Brotli: at this quality the landing's HTML comes to the same
-// 27 KB that skuz.link sends
-const BROTLI_QUALITY = 4;
+// why: Cloudflare doesn't publish its Brotli quality; at 4 the landing's HTML comes to the 27 KB skuz.link sends
+const CLOUDFLARE_BROTLI_QUALITY = 4;
 
 const HOP_BY_HOP = new Set([
   'connection',
@@ -66,9 +58,11 @@ const chooseEncoding = (req, upstream) => {
 const encoder = (encoding) =>
   encoding === 'br'
     ? createBrotliCompress({
-        params: { [constants.BROTLI_PARAM_QUALITY]: BROTLI_QUALITY }
+        params: { [constants.BROTLI_PARAM_QUALITY]: CLOUDFLARE_BROTLI_QUALITY }
       })
     : createGzip();
+
+const weakenStrongEtag = (etag) => (etag?.startsWith('"') ? `W/${etag}` : etag);
 
 const compressedHeaders = (headers, encoding) => {
   const compressed = {
@@ -77,15 +71,11 @@ const compressedHeaders = (headers, encoding) => {
     vary: headers.vary ? `${headers.vary}, Accept-Encoding` : 'Accept-Encoding'
   };
   delete compressed['content-length'];
-  // a compressed body is no longer byte for byte the one the tag names
-  if (compressed.etag?.startsWith('"'))
-    compressed.etag = `W/${compressed.etag}`;
+  if (compressed.etag) compressed.etag = weakenStrongEtag(compressed.etag);
   return compressed;
 };
 
-// Only the path and query of a request go on to the Worker. A request line in
-// absolute form, such as `GET http://example.com/ HTTP/1.1`, keeps its path
-// and loses its host, so the proxy never reaches past the Worker.
+// why: Node passes an absolute-form request line like `GET http://example.com/` on with its host
 const workerPath = (url) => {
   const { pathname, search } = new URL(url ?? '/', 'http://worker.invalid');
   return `${pathname}${search}`;
@@ -122,7 +112,6 @@ export function startCompressProxy({ host, port, upstreamPort }) {
     );
 
     forward.on('error', (error) => {
-      // a body already on its way can only be cut off
       if (res.headersSent) {
         res.destroy(error);
         return;

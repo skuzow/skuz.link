@@ -8,8 +8,10 @@ const { isOpen, options, dismiss } = useAlert();
 
 const isDesktop: Ref<boolean> = useMediaQuery('(min-width: 768px)');
 
-// an alert only answers through its buttons, so nothing else may close it
-const keepDrawerOpen = (open: boolean, details: DrawerOpenChangeDetails) => {
+const closeOnlyThroughButtons = (
+  open: boolean,
+  details: DrawerOpenChangeDetails
+) => {
   if (!open && details.reason !== 'close-press') details.cancel();
 };
 </script>
@@ -41,7 +43,7 @@ const keepDrawerOpen = (open: boolean, details: DrawerOpenChangeDetails) => {
     </UiAlertDialogContent>
   </UiAlertDialog>
 
-  <UiDrawer v-else :open="isOpen" @update:open="keepDrawerOpen">
+  <UiDrawer v-else :open="isOpen" @update:open="closeOnlyThroughButtons">
     <UiDrawerContent>
       <UiDrawerHeader>
         <UiDrawerTitle>{{ options?.title }}</UiDrawerTitle>

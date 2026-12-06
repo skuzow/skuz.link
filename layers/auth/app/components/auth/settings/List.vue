@@ -6,17 +6,15 @@ interface Props {
   loading: boolean;
   failed: boolean;
   retrying: boolean;
-  // what the failure line says
-  failure: string;
+  failureMessage: string;
 }
 
-const { loading, failed, retrying, failure } = defineProps<Props>();
+const { loading, failed, retrying, failureMessage } = defineProps<Props>();
 
 const emit = defineEmits(['retry']);
 </script>
 
 <template>
-  <!-- one Skeleton row in the shape of a real row: the panel can only grow from here -->
   <div v-if="loading" aria-busy="true">
     <div
       aria-hidden="true"
@@ -43,10 +41,9 @@ const emit = defineEmits(['retry']);
   >
     <p class="text-destructive type-small flex items-center gap-1.5">
       <SquareAlertIcon class="shrink-0" />
-      {{ failure }}
+      {{ failureMessage }}
     </p>
 
-    <!-- the ghost Button's text lines up with the line's: its padding and border -->
     <UiButton
       class="-ml-[11px] sm:ml-0"
       variant="ghost"

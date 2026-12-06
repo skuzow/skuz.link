@@ -2,10 +2,10 @@ import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
 
-// better-auth calls fetch on an absolute URL, which registerEndpoint misses
 let deleteUserFails = false;
 
 beforeEach(() => {
+  // why: better-auth calls fetch on an absolute URL, which registerEndpoint misses
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const request = new Request(input, init);
 

@@ -27,10 +27,10 @@ export default defineEventHandler(async (event) => {
   const result = LinkSlugSchema.safeParse(segments[0]);
   if (!result.success) return;
 
+  const onlyChecksTheShortUrlExists = event.method === 'HEAD';
   const redirectService = await useRedirectService(event);
   const redirectUrl = await redirectService.resolve(result.data, {
-    // HEAD only asks whether the Short URL exists
-    click: event.method === 'HEAD' ? null : readClickDetails(event)
+    click: onlyChecksTheShortUrlExists ? null : readClickDetails(event)
   });
   if (!redirectUrl) return;
 

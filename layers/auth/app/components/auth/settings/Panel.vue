@@ -12,7 +12,6 @@ const headingId: string = useId();
 </script>
 
 <template>
-  <!-- a section named by its heading, so screen readers can jump between panels -->
   <section
     :aria-labelledby="headingId"
     class="bg-card text-card-foreground flex min-w-0 flex-none flex-col border"

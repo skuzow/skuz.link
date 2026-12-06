@@ -1,4 +1,3 @@
-// declares event.context.getAuthSession
 import type {} from '#layers/auth/server/types/context';
 
 export default defineNuxtPlugin({

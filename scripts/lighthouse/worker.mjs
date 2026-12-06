@@ -1,14 +1,12 @@
-// A Lighthouse runner, forked once per Chrome. Lighthouse keeps state per
-// process, so each Chrome gets a process of its own. It runs the jobs it is
-// sent one at a time, on the Chrome at the port each job names, and answers
-// with what `pnpm lighthouse` judges and prints. The HTML report of a run
-// below 100 is saved for a closer look.
 import { writeFile } from 'node:fs/promises';
 import lighthouse from 'lighthouse';
 import desktopConfig from 'lighthouse/core/config/desktop-config.js';
 
-// the modes Lighthouse marks as failed when the score is below 1
-const SCORED_MODES = new Set(['binary', 'numeric', 'metricSavings']);
+const MODES_FAILING_BELOW_SCORE_1 = new Set([
+  'binary',
+  'numeric',
+  'metricSavings'
+]);
 
 const MAX_ELEMENT_LENGTH = 160;
 
@@ -32,7 +30,6 @@ const describeItem = (item) => {
   return item.url;
 };
 
-// the elements, links, sources or URLs an audit's details point at
 const elementsOf = (details, elements = new Set()) => {
   for (const item of details?.items ?? []) {
     if (Array.isArray(item?.items)) elementsOf(item, elements);
@@ -45,7 +42,9 @@ const elementsOf = (details, elements = new Set()) => {
   return [...elements];
 };
 
-// scored audits, and Accessibility's unscored checks too
+const isScoredOrAccessibilityCheck = (ref, category) =>
+  ref.weight > 0 || category === 'accessibility';
+
 const failingAudits = (lhr, categories) =>
   categories.flatMap((category) =>
     lhr.categories[category].auditRefs.flatMap((ref) => {
@@ -53,9 +52,8 @@ const failingAudits = (lhr, categories) =>
       const failed =
         typeof audit?.score === 'number' &&
         audit.score < 1 &&
-        SCORED_MODES.has(audit.scoreDisplayMode);
-      if (!failed || (ref.weight === 0 && category !== 'accessibility'))
-        return [];
+        MODES_FAILING_BELOW_SCORE_1.has(audit.scoreDisplayMode);
+      if (!failed || !isScoredOrAccessibilityCheck(ref, category)) return [];
       return [
         {
           category,
@@ -68,8 +66,7 @@ const failingAudits = (lhr, categories) =>
     })
   );
 
-// the metrics `--performance` prints, as Lighthouse measured them
-const METRICS = {
+const PRINTED_METRIC_AUDITS = {
   lcp: 'largest-contentful-paint',
   tbt: 'total-blocking-time',
   cls: 'cumulative-layout-shift'
@@ -90,8 +87,6 @@ const lcpElement = (lhr) => {
   return node && clean(node.snippet ?? node.selector ?? node.nodeLabel);
 };
 
-// what cost the Performance score: the metrics that lost points, by points
-// lost, then the insights Lighthouse says would save the most
 const performanceCosts = (lhr) => {
   const refs = lhr.categories.performance.auditRefs;
   const total = refs.reduce((sum, ref) => sum + ref.weight, 0);
@@ -138,16 +133,20 @@ const performanceCosts = (lhr) => {
 
 const performanceDetails = (lhr) => ({
   metrics: Object.fromEntries(
-    Object.entries(METRICS).map(([name, id]) => [
+    Object.entries(PRINTED_METRIC_AUDITS).map(([name, id]) => [
       name,
       lhr.audits[id]?.numericValue ?? null
     ])
   ),
   lcpElement: lcpElement(lhr),
   costs: performanceCosts(lhr),
-  // the number of elements in the page
   domSize: lhr.audits['dom-size-insight']?.numericValue ?? null
 });
+
+const LIGHTHOUSE_DEFAULT_IS_MOBILE = undefined;
+
+const presetFor = (formFactor) =>
+  formFactor === 'desktop' ? desktopConfig : LIGHTHOUSE_DEFAULT_IS_MOBILE;
 
 const measure = async ({
   url,
@@ -164,9 +163,7 @@ const measure = async ({
       logLevel: 'error',
       onlyCategories: categories,
       disableFullPageScreenshot: true,
-      // Lighthouse's own list keeps cookies and local storage, so a Chrome
-      // that ran `/es` before would see `/` redirect to `/es` by the locale
-      // cookie. Every run starts as a first visit
+      // why: Lighthouse's default list keeps cookies, so an earlier `/es` run's locale cookie would redirect `/` to `/es`
       clearStorageTypes: [
         'file_systems',
         'shader_cache',
@@ -177,8 +174,7 @@ const measure = async ({
         'indexeddb'
       ]
     },
-    // mobile is Lighthouse's default; desktop is its desktop preset
-    formFactor === 'desktop' ? desktopConfig : undefined
+    presetFor(formFactor)
   );
   const lhr = result?.lhr;
   if (!lhr) return { error: 'Lighthouse returned no result' };
@@ -219,7 +215,5 @@ process.on('message', async (job) => {
   process.send(answer);
 });
 
-// the parent stops it with SIGTERM; a terminal's Ctrl+C reaches it too, and
-// the parent closes the Chromes
 for (const name of ['SIGINT', 'SIGTERM'])
   process.on(name, () => process.exit(0));
