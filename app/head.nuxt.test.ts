@@ -1,12 +1,15 @@
+import { readFile } from 'node:fs/promises';
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   canonicalLinks,
   hreflangLinks,
+  iconLinks,
   jsonLdBlocks,
   namedContents,
   ogContents
 } from '@/testing/head';
+import { icoImageSizes, pngSize, publicFile } from '@/testing/iconFiles';
 import App from './app.vue';
 
 let mounted: Awaited<ReturnType<typeof mountSuspended>> | undefined;
@@ -89,6 +92,33 @@ describe('page head', () => {
         expect(hreflangLinks()).toHaveLength(3);
       });
 
+      it('names the 32px ICO, the SVG and the Apple touch icon as its icons', async () => {
+        await mountApp(path);
+
+        await vi.waitFor(() =>
+          expect(iconLinks()).toEqual([
+            {
+              rel: 'icon',
+              href: '/favicon.ico',
+              type: null,
+              sizes: '32x32'
+            },
+            {
+              rel: 'icon',
+              href: '/favicon.svg',
+              type: 'image/svg+xml',
+              sizes: null
+            },
+            {
+              rel: 'apple-touch-icon',
+              href: '/apple-touch-icon.png',
+              type: null,
+              sizes: null
+            }
+          ])
+        );
+      });
+
       it('names its language and the other one for share cards', async () => {
         await mountApp(path);
 
@@ -99,6 +129,39 @@ describe('page head', () => {
       });
     }
   );
+});
+
+// each icon file the head links, and what its header must hold
+const iconFiles = [
+  [
+    '/favicon.ico',
+    'an ICO with a 16px and a 32px image',
+    async (file: string) =>
+      expect(await icoImageSizes(file)).toEqual([
+        { width: 16, height: 16 },
+        { width: 32, height: 32 }
+      ])
+  ],
+  [
+    '/apple-touch-icon.png',
+    'a 180px PNG',
+    async (file: string) =>
+      expect(await pngSize(file)).toEqual({ width: 180, height: 180 })
+  ],
+  [
+    '/favicon.svg',
+    'an SVG image',
+    async (file: string) =>
+      expect(await readFile(file, 'utf8')).toMatch(
+        /^<svg\s[^>]*xmlns="http:\/\/www\.w3\.org\/2000\/svg"/
+      )
+  ]
+] as const;
+
+describe('icon files', () => {
+  it.each(iconFiles)('serves %s as %s', async (href, _, check) => {
+    await check(publicFile(href));
+  });
 });
 
 // each public page's title in its English and its Spanish address
