@@ -5,13 +5,11 @@ interface Props {
 
 const { label } = defineProps<Props>();
 
-// the Button is the root in all but name: the Tooltip's root renders no element
+// why: the Tooltip's root renders no element, so attributes go to the Button by hand
 defineOptions({ inheritAttrs: false });
 </script>
 
 <template>
-  <!-- needs a UiTooltipProvider: the root layout's, or its own outside the layout, as Settings has -->
-  <!-- a mouse user's focus coming back from a menu shouldn't open the tooltip -->
   <UiTooltip ignore-non-keyboard-focus>
     <UiTooltipTrigger as-child>
       <UiButton variant="ghost" size="icon" :aria-label="label" v-bind="$attrs">
