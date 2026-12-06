@@ -74,29 +74,12 @@ const commentBanned = {
 };
 
 describe('comments', () => {
-  it('rejects a line comment in a TypeScript file', async () => {
-    const messages = await lintComments(
-      'layers/base/app/lib/fixture.ts',
-      '// the answer\nexport const answer = 42;\n'
-    );
-
-    expect(messages).toEqual([commentBanned]);
-  });
-
-  it('rejects a block comment in a TypeScript file', async () => {
-    const messages = await lintComments(
-      'layers/base/app/lib/fixture.ts',
-      '/* the answer */\nexport const answer = 42;\n'
-    );
-
-    expect(messages).toEqual([commentBanned]);
-  });
-
-  it('rejects a JSDoc block on an export', async () => {
-    const messages = await lintComments(
-      'layers/base/app/lib/fixture.ts',
-      '/**\n * The answer.\n */\nexport const answer = 42;\n'
-    );
+  it.each([
+    ['a line comment', '// the answer\nexport const answer = 42;\n'],
+    ['a block comment', '/* the answer */\nexport const answer = 42;\n'],
+    ['a JSDoc block', '/**\n * The answer.\n */\nexport const answer = 42;\n']
+  ])('rejects %s in a TypeScript file', async (_, code) => {
+    const messages = await lintComments('layers/base/app/lib/fixture.ts', code);
 
     expect(messages).toEqual([commentBanned]);
   });

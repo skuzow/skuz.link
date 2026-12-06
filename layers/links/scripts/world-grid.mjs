@@ -193,35 +193,36 @@ const countCells = (cells) => {
   return counts;
 };
 
+const OFFSETS_A_DOT_CAN_MOVE = Array.from(
+  { length: 2 * MAX_CELLS_A_DOT_MOVES_FROM_A_CROWDED_CELL + 1 },
+  (_, index) => index - MAX_CELLS_A_DOT_MOVES_FROM_A_CROWDED_CELL
+);
+
+function freeCellsAround([row, col], cells, counts, taken) {
+  const candidates = [];
+
+  for (const dr of OFFSETS_A_DOT_CAN_MOVE)
+    for (const dc of OFFSETS_A_DOT_CAN_MOVE) {
+      const r = row + dr;
+      const c = (col + dc + COLS) % COLS;
+      if (r < 0 || r >= ROWS || taken.has(`${r},${c}`)) continue;
+
+      const owner = cells[r][c];
+      const isLastCellOfCountry = owner && counts.get(owner) === 1;
+      if (isLastCellOfCountry) continue;
+
+      candidates.push({ r, c, owner, distance: dr * dr + dc * dc });
+    }
+
+  return candidates;
+}
+
 function placeEachPointInTheNearestFreeCell(cells, points) {
   const counts = countCells(cells);
   const taken = new Set();
 
   for (const [code, point] of points) {
-    const [row, col] = cellUnder(point);
-    const candidates = [];
-
-    for (
-      let dr = -MAX_CELLS_A_DOT_MOVES_FROM_A_CROWDED_CELL;
-      dr <= MAX_CELLS_A_DOT_MOVES_FROM_A_CROWDED_CELL;
-      dr++
-    )
-      for (
-        let dc = -MAX_CELLS_A_DOT_MOVES_FROM_A_CROWDED_CELL;
-        dc <= MAX_CELLS_A_DOT_MOVES_FROM_A_CROWDED_CELL;
-        dc++
-      ) {
-        const r = row + dr;
-        const c = (col + dc + COLS) % COLS;
-        if (r < 0 || r >= ROWS || taken.has(`${r},${c}`)) continue;
-
-        const owner = cells[r][c];
-        const isLastCellOfCountry = owner && counts.get(owner) === 1;
-        if (isLastCellOfCountry) continue;
-
-        candidates.push({ r, c, owner, distance: dr * dr + dc * dc });
-      }
-
+    const candidates = freeCellsAround(cellUnder(point), cells, counts, taken);
     candidates.sort(byNearestThenSeaBeforeLandThenTopLeft);
 
     const cell = candidates[0];
