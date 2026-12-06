@@ -6,7 +6,7 @@ import { Theme, ThemeColor } from '@/constants/theme.constant';
 // error.vue renders here in place of the route's page, so no route's own frame or field applies
 const { errorPage = false } = defineProps<{ errorPage?: boolean }>();
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- read only inside a type
 const { locale, locales } = useI18n();
 const colorMode = useColorMode();
 const route = useRoute();

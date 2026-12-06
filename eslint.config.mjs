@@ -2,7 +2,9 @@ import { dirname, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import withNuxt from './.nuxt/eslint.config.mjs';
 
+import css from '@eslint/css';
 import eslintConfigPrettier from 'eslint-config-prettier/flat';
+import { tailwind4 } from 'tailwind-csstree';
 
 // lowest first: each layer may import only the layers before it (ADR-0001)
 const LAYERS = ['base', 'auth', 'links'];
@@ -113,6 +115,68 @@ const layerBoundaries = LAYERS.flatMap((layer, index) => {
   ];
 });
 
+const CLEANED_AREAS = [];
+
+const COMMENT_MESSAGE =
+  'Comments are banned (ADR-0008): move this into a name, a test, an ADR or the glossary, or delete it. Start it with `why:` only if it holds a reason the code cannot show.';
+
+const ESLINT_LINE_DIRECTIVE = /^eslint-disable(-next)?-line(\s|$)/;
+
+const ESLINT_BLOCK_DIRECTIVE =
+  /^(eslint|eslint-disable|eslint-enable|eslint-disable-line|eslint-disable-next-line|global|globals|exported)(\s|$)/;
+
+const TOOL_DIRECTIVE = /^(prettier-ignore|@ts-|\/ <reference )/;
+
+const allComments = (sourceCode) => [
+  ...(sourceCode.comments ?? sourceCode.getAllComments()),
+  ...(sourceCode.parserServices?.getDocumentFragment?.()?.comments ?? [])
+];
+
+const commentText = (comment) => comment.value.replace(/^\*/, '').trim();
+
+const isEslintDirective = (comment) =>
+  (comment.type === 'Line'
+    ? ESLINT_LINE_DIRECTIVE
+    : ESLINT_BLOCK_DIRECTIVE
+  ).test(commentText(comment));
+
+const noCommentsRule = {
+  meta: { type: 'suggestion', schema: [] },
+  create(context) {
+    const check = () => {
+      for (const comment of allComments(context.sourceCode)) {
+        const text = commentText(comment);
+        if (
+          text.startsWith('why:') ||
+          isEslintDirective(comment) ||
+          TOOL_DIRECTIVE.test(text)
+        )
+          continue;
+        context.report({ loc: comment.loc, message: COMMENT_MESSAGE });
+      }
+    };
+
+    return { Program: check, StyleSheet: check };
+  }
+};
+
+const directiveReasonRule = {
+  meta: { type: 'problem', schema: [] },
+  create(context) {
+    const check = () => {
+      for (const comment of allComments(context.sourceCode)) {
+        if (isEslintDirective(comment) && !/\s--\s+\S/.test(comment.value))
+          context.report({
+            loc: comment.loc,
+            message: 'Give this directive its reason after ` -- ` (ADR-0008).'
+          });
+      }
+    };
+
+    return { Program: check, StyleSheet: check };
+  }
+};
+
 export default withNuxt(
   eslintConfigPrettier,
   {
@@ -123,7 +187,44 @@ export default withNuxt(
   },
   {
     name: 'skuz/plugin',
-    plugins: { skuz: { rules: { 'relative-imports': relativeImportsRule } } }
+    plugins: {
+      skuz: {
+        rules: {
+          'relative-imports': relativeImportsRule,
+          'no-comments': noCommentsRule,
+          'directive-reason': directiveReasonRule
+        }
+      }
+    }
   },
-  ...layerBoundaries
+  ...layerBoundaries,
+  {
+    name: 'skuz/directives',
+    files: ['**/*.{js,mjs,cjs,ts,mts,cts,vue,css}'],
+    linterOptions: {
+      reportUnusedDisableDirectives: 'error',
+      reportUnusedInlineConfigs: 'error'
+    },
+    rules: { 'skuz/directive-reason': 'error' }
+  },
+  ...CLEANED_AREAS.map((area) => ({
+    name: `skuz/no-comments/${area}`,
+    files: [area],
+    rules: { 'skuz/no-comments': 'error' }
+  })),
+  {
+    name: 'skuz/css',
+    files: ['**/*.css'],
+    language: 'css/css',
+    // why: tailwind-csstree cannot parse @keyframes nested in @theme, which Tailwind 4 documents
+    languageOptions: { customSyntax: tailwind4, tolerant: true },
+    plugins: { css }
+  }
+).onResolved((configs) =>
+  // why: Nuxt's JavaScript configs name no files, so without this they run JavaScript rules on CSS
+  configs.map((config) =>
+    config.rules && !config.files && !config.language
+      ? { ...config, ignores: [...(config.ignores ?? []), '**/*.css'] }
+      : config
+  )
 );
