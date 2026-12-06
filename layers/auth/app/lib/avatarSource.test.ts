@@ -4,7 +4,7 @@ import { avatarSource } from './avatarSource';
 const GOOGLE_PICTURE = 'https://lh3.googleusercontent.com/a/ACg8ocJx1Yz';
 
 describe('avatarSource', () => {
-  it('asks Google for a 192px picture', () => {
+  it('asks Google for a 192px picture, sharp at the 88px Avatar on a 2x screen', () => {
     expect(avatarSource(`${GOOGLE_PICTURE}=s96-c`)).toBe(
       `${GOOGLE_PICTURE}=s192-c`
     );

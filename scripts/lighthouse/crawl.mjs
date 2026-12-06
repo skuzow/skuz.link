@@ -1,8 +1,6 @@
-// The crawl checks: robots.txt and the sitemap, fetched from the server being
-// measured. Each check answers { name, pass, detail }.
 import { SITE_URL } from '../../layers/base/app/constants/site.constant.ts';
 
-const PRIVATE = ['/links', '/es/links'];
+const PRIVATE_PATHS = ['/links', '/es/links'];
 
 const ALTERNATES = ['en', 'es', 'x-default'];
 
@@ -18,8 +16,7 @@ const get = async (url) => {
   };
 };
 
-// The rules of the group for `*`, Allow and Disallow, as RFC 9309 reads them
-const parseRobots = (text) => {
+const parseRobotsPerRfc9309 = (text) => {
   const groups = [];
   let group;
   let lastWasAgent = false;
@@ -63,21 +60,19 @@ const ruleMatches = (rule, path) => {
   return new RegExp(`^${pattern}${anchored ? '$' : ''}`).test(path);
 };
 
-// the longest matching rule wins, and Allow wins a tie
+const longestFirstThenAllow = (a, b) =>
+  b.path.length - a.path.length || Number(b.allow) - Number(a.allow);
+
 const isAllowed = (rules, path) => {
   const winner = rules
     .filter((rule) => ruleMatches(rule, path))
-    .sort(
-      (a, b) =>
-        b.path.length - a.path.length || Number(b.allow) - Number(a.allow)
-    )[0];
+    .sort(longestFirstThenAllow)[0];
   return winner?.allow ?? true;
 };
 
 const list = (items) => items.join(', ');
 
-// every build names the production address, whatever host serves it
-const isOnSite = (url) => {
+const isOnProductionSite = (url) => {
   try {
     return new URL(url).origin === new URL(SITE_URL).origin;
   } catch {
@@ -87,7 +82,7 @@ const isOnSite = (url) => {
 
 const checkRobots = ({ rules, sitemaps }, addresses) => {
   const blocked = addresses.filter((address) => !isAllowed(rules, address));
-  const open = PRIVATE.filter((path) => isAllowed(rules, path));
+  const open = PRIVATE_PATHS.filter((path) => isAllowed(rules, path));
   return [
     {
       name: `robots.txt allows the ${addresses.length} addresses`,
@@ -95,13 +90,13 @@ const checkRobots = ({ rules, sitemaps }, addresses) => {
       detail: blocked.length ? `disallows ${list(blocked)}` : undefined
     },
     {
-      name: `robots.txt keeps ${list(PRIVATE)} out`,
+      name: `robots.txt keeps ${list(PRIVATE_PATHS)} out`,
       pass: !open.length,
       detail: open.length ? `allows ${list(open)}` : undefined
     },
     {
       name: `robots.txt lists the sitemap on ${SITE_URL}`,
-      pass: sitemaps.length > 0 && sitemaps.every(isOnSite),
+      pass: sitemaps.length > 0 && sitemaps.every(isOnProductionSite),
       detail: sitemaps.length ? list(sitemaps) : 'no Sitemap line'
     }
   ];
@@ -131,21 +126,26 @@ const pathOf = (url) => {
   }
 };
 
-// the <url> entries, with their full addresses, following a sitemap index to
-// its sitemaps. `sitemaps` collects each sitemap address the index names
-const readSitemap = async (url, origin, sitemaps, depth = 0) => {
-  // the sitemap names the production address; fetch its path from the
-  // server being measured
-  const { status, type, text } = await get(new URL(pathOf(url), origin));
+const readSitemapEntries = async (
+  url,
+  measuredOrigin,
+  indexedSitemaps,
+  depth = 0
+) => {
+  const { status, type, text } = await get(
+    new URL(pathOf(url), measuredOrigin)
+  );
   if (status !== 200) throw new Error(`${pathOf(url)} answers ${status}`);
   if (!/xml/i.test(type) || !/^\s*(?:<\?xml[^>]*\?>\s*)?</.test(text))
     throw new Error(`${pathOf(url)} isn't XML (${type || 'no content type'})`);
 
   if (/<sitemapindex[\s>]/.test(text) && depth === 0) {
     const locs = tagValues(text, 'loc');
-    sitemaps.push(...locs);
+    indexedSitemaps.push(...locs);
     const entries = await Promise.all(
-      locs.map((loc) => readSitemap(loc, origin, sitemaps, 1))
+      locs.map((loc) =>
+        readSitemapEntries(loc, measuredOrigin, indexedSitemaps, 1)
+      )
     );
     return entries.flat();
   }
@@ -162,7 +162,6 @@ const readSitemap = async (url, origin, sitemaps, depth = 0) => {
   }));
 };
 
-// the address each alternate of a page should name; x-default is English
 const expectedAlternates = (page) => ({
   en: page.en,
   es: page.es,
@@ -180,7 +179,6 @@ const checkSitemap = (entries, sitemaps, pages) => {
     .filter((entry) => {
       const path = pathOf(entry.loc);
       const page = pages.find(({ en, es }) => en === path || es === path);
-      // an address outside the list fails the check above
       if (!page) return false;
       const expected = expectedAlternates(page);
       return ALTERNATES.some(
@@ -195,7 +193,7 @@ const checkSitemap = (entries, sitemaps, pages) => {
       entry.loc,
       ...Object.values(entry.alternates)
     ])
-  ].filter((url) => !isOnSite(url));
+  ].filter((url) => !isOnProductionSite(url));
 
   return [
     {
@@ -226,7 +224,6 @@ const checkSitemap = (entries, sitemaps, pages) => {
   ];
 };
 
-// `pages` are { en, es }: each public page's English and Spanish address
 export async function checkCrawlFiles(origin, pages) {
   const addresses = pages.flatMap(({ en, es }) => [en, es]);
   const robots = await get(new URL('/robots.txt', origin)).catch((error) => ({
@@ -241,7 +238,7 @@ export async function checkCrawlFiles(origin, pages) {
       }
     ];
 
-  const parsed = parseRobots(robots.text);
+  const parsed = parseRobotsPerRfc9309(robots.text);
   const checks = [
     { name: 'robots.txt is served', pass: true },
     ...checkRobots(parsed, addresses)
@@ -250,7 +247,7 @@ export async function checkCrawlFiles(origin, pages) {
   const sitemap = parsed.sitemaps[0] ?? '/sitemap.xml';
   try {
     const sitemaps = [];
-    const entries = await readSitemap(sitemap, origin, sitemaps);
+    const entries = await readSitemapEntries(sitemap, origin, sitemaps);
     checks.push(
       {
         name: 'The sitemap is served as XML',

@@ -5,14 +5,16 @@ const dot = (col: number, row: number) => `M${col} ${row}h.75v.75h-.75z`;
 export const COUNTRY_DOTS: Readonly<Record<string, string>> = (() => {
   const paths: Record<string, string[]> = {};
 
-  WORLD_GRID.grid.forEach((line, row) => {
+  WORLD_GRID.base36RunLengthRows.forEach((line, row) => {
     let col = 0;
 
     for (const run of line.split(',')) {
       const [value = '0', length = '1'] = run.split('.');
       const index = Number.parseInt(value, 36);
       const count = Number.parseInt(length, 36);
-      const code = index ? WORLD_GRID.codes[index - 1] : undefined;
+      const code = index
+        ? WORLD_GRID.cloudflareCountryCodes[index - 1]
+        : undefined;
 
       for (let end = col + count; col < end; col++) {
         if (code) (paths[code] ??= []).push(dot(col, row));

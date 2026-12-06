@@ -1,8 +1,6 @@
 import { get as httpGet } from 'node:http';
 import { get as httpsGet } from 'node:https';
 
-// GETs a URL and counts its bytes as they arrive, which fetch() would
-// decompress and hide
 export const fetchRaw = (url, { headers = {}, timeout = 30_000 } = {}) =>
   new Promise((resolve, reject) => {
     const get = url.startsWith('https:') ? httpsGet : httpGet;

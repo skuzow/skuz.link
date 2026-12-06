@@ -13,16 +13,11 @@ const { isLoadingUpdateProfile, updateProfile, closeUpdateProfile } =
 
 const nameInput = useTemplateRef('nameInput');
 
-// the form replaces Update profile, so focus follows it into Name
 onMounted(() => nameInput.value?.$el.focus());
 </script>
 
 <template>
   <form class="flex flex-col gap-5" @submit="updateProfile">
-    <!--
-      no validation on blur: pressing Cancel blurs Name first, and its error would push Cancel
-      down before the click lands
-    -->
     <UiFormField
       v-slot="{ componentField }"
       :name="AuthFormInput.NAME"
@@ -42,7 +37,6 @@ onMounted(() => nameInput.value?.$el.focus());
       </UiFormItem>
     </UiFormField>
 
-    <!-- like every Dialog footer: Save changes wraps under Cancel and stays on the right -->
     <UiDialogFooter>
       <UiButton type="button" variant="secondary" @click="closeUpdateProfile">
         <CloseIcon data-icon="inline-start" />

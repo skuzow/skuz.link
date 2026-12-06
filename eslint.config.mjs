@@ -6,13 +6,11 @@ import css from '@eslint/css';
 import eslintConfigPrettier from 'eslint-config-prettier/flat';
 import { tailwind4 } from 'tailwind-csstree';
 
-// lowest first: each layer may import only the layers before it (ADR-0001)
-const LAYERS = ['base', 'auth', 'links'];
+const LAYERS_LOWEST_FIRST = ['base', 'auth', 'links'];
 
 const ROOT_DIR = dirname(fileURLToPath(import.meta.url));
 
-// these resolve to the root app, not to the layer
-const ROOT_ALIASES = ['~', '@', '~~', '@@', '#shared', '#server'];
+const ROOT_APP_ALIASES = ['~', '@', '~~', '@@', '#shared', '#server'];
 
 const ROOT_IMPORT_MESSAGE =
   'Layers cannot import the root app; import from your own layer or a lower one through #layers/<name> (ADR-0001).';
@@ -21,7 +19,7 @@ const higherLayersMessage = (higherLayers) =>
   `Dependencies point root → links → auth → base, so this layer cannot import ${higherLayers.join(' or ')} (ADR-0001).`;
 
 const rootAliasesPattern = ({ allowTestHarness }) => ({
-  regex: `^(${ROOT_ALIASES.map((alias) =>
+  regex: `^(${ROOT_APP_ALIASES.map((alias) =>
     allowTestHarness && alias === '~~' ? '~~(?!/server/testing/)' : alias
   ).join('|')})(/|$)`,
   message: ROOT_IMPORT_MESSAGE
@@ -32,7 +30,6 @@ const higherLayersPattern = (higherLayers) => ({
   message: higherLayersMessage(higherLayers)
 });
 
-// a relative path only shows its target once resolved against the importing file
 const relativeImportsRule = {
   meta: {
     type: 'problem',
@@ -49,7 +46,9 @@ const relativeImportsRule = {
     const importerPath = relative(ROOT_DIR, context.filename).split(sep);
     if (importerPath[0] !== 'layers') return {};
 
-    const higherLayers = LAYERS.slice(LAYERS.indexOf(importerPath[1]) + 1);
+    const higherLayers = LAYERS_LOWEST_FIRST.slice(
+      LAYERS_LOWEST_FIRST.indexOf(importerPath[1]) + 1
+    );
 
     const check = (source) => {
       if (typeof source?.value !== 'string' || !source.value.startsWith('.'))
@@ -84,8 +83,8 @@ const relativeImportsRule = {
   }
 };
 
-const layerBoundaries = LAYERS.flatMap((layer, index) => {
-  const higherLayers = LAYERS.slice(index + 1);
+const layerBoundaries = LAYERS_LOWEST_FIRST.flatMap((layer, index) => {
+  const higherLayers = LAYERS_LOWEST_FIRST.slice(index + 1);
 
   const boundaryRule = ({ allowTestHarness }) => ({
     'skuz/relative-imports': ['error', { allowTestHarness }],
@@ -107,7 +106,6 @@ const layerBoundaries = LAYERS.flatMap((layer, index) => {
       rules: boundaryRule({ allowTestHarness: false })
     },
     {
-      // tests inside a layer may use the root integration test harness
       name: `skuz/layer-boundaries/${layer}/tests`,
       files: [`layers/${layer}/**/*.test.ts`],
       rules: boundaryRule({ allowTestHarness: true })
@@ -116,6 +114,19 @@ const layerBoundaries = LAYERS.flatMap((layer, index) => {
 });
 
 const CLEANED_AREAS = [
+  'layers/base/**',
+  'server/**',
+  'nuxt.config.ts',
+  'eslint.config.mjs',
+  'eslint.config.test.ts',
+  'vitest.config.ts',
+  'layers/auth/**',
+  'layers/links/server/**',
+  'layers/links/shared/**',
+  'layers/links/scripts/**',
+  'layers/links/nuxt.config.ts',
+  'layers/links/app/constants/world-grid.constant.ts',
+  'scripts/lighthouse/**',
   'layers/links/app/components/**',
   'layers/links/app/composables/**',
   'layers/links/app/constants/form.constant.ts',
@@ -189,7 +200,7 @@ const directiveReasonRule = {
 export default withNuxt(
   eslintConfigPrettier,
   {
-    // started as shadcn-vue registry source (ADR-0006), which leaves optional props without defaults
+    // why: shadcn-vue's registry source (ADR-0006) leaves optional props without defaults
     name: 'skuz/shadcn-components',
     files: ['layers/base/app/components/ui/**'],
     rules: { 'vue/require-default-prop': 'off' }

@@ -1,7 +1,3 @@
-// Prints the result: one table of address × theme × category, the crawl
-// checks, then each failing audit with its elements. `--performance` gets a
-// table of address × form factor, then what cost each miss its points.
-
 export const CATEGORIES = ['accessibility', 'best-practices', 'seo'];
 
 const CATEGORY_NAMES = {
@@ -12,7 +8,6 @@ const CATEGORY_NAMES = {
 
 const MAX_ELEMENTS = 10;
 
-// a Markdown table, so it reads in a terminal and pastes into GitHub
 const markdownTable = (columns, body) => {
   const widths = columns.map(([title], index) =>
     Math.max(title.length, 3, ...body.map((cells) => cells[index].length))
@@ -171,10 +166,7 @@ const performanceTable = (jobs) =>
         job.address,
         job.formFactor,
         job.runs.map((run) => run.scores.performance).join(', '),
-        // a run at 100 needs no median
-        job.runs.length > 1
-          ? `${job.score}${job.score === 100 ? '' : ' ✗'}`
-          : '–',
+        medianCellWhenRerun(job),
         formatMs(metrics.lcp),
         formatMs(metrics.tbt),
         formatCls(metrics.cls)
@@ -182,9 +174,11 @@ const performanceTable = (jobs) =>
     })
   );
 
+const medianCellWhenRerun = (job) =>
+  job.runs.length > 1 ? `${job.score}${job.score === 100 ? '' : ' ✗'}` : '–';
+
 const performanceFailed = (job) => Boolean(job.error) || job.score !== 100;
 
-// `jobs` are { address, formFactor, runs, score, median } or { error }
 export function printPerformanceReport(jobs, { log }) {
   log('');
   log(performanceTable(jobs));
