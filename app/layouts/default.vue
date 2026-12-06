@@ -65,6 +65,11 @@ useHead({
       type: 'image/svg+xml',
       href: '/favicon.svg'
     },
+    // iOS tabs, bookmarks and home-screen shortcuts; iOS rounds its corners
+    {
+      rel: 'apple-touch-icon',
+      href: '/apple-touch-icon.png'
+    },
 
     // the address robots.txt gives, on https://skuz.link from every build
     {

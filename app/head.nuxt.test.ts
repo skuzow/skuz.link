@@ -57,6 +57,17 @@ const icoImageSizes = async (file: string) => {
   });
 };
 
+// the width and height in a PNG's header, after it checks the signature
+const pngSize = async (file: string) => {
+  const png = await readFile(file);
+  expect(png.subarray(0, 8)).toEqual(
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+  );
+  expect(png.toString('ascii', 12, 16)).toBe('IHDR');
+
+  return [png.readUInt32BE(16), png.readUInt32BE(20)];
+};
+
 const addresses = pages.flatMap(([en, es]) => [
   { path: en, en, es, locale: 'en_US', alternate: 'es_ES' },
   { path: es, en, es, locale: 'es_ES', alternate: 'en_US' }
@@ -108,7 +119,7 @@ describe('page head', () => {
         expect(hreflangLinks()).toHaveLength(3);
       });
 
-      it('names the 32px ICO and the SVG as its icons', async () => {
+      it('names the 32px ICO, the SVG and the Apple touch icon as its icons', async () => {
         await mountApp(path);
 
         await vi.waitFor(() =>
@@ -123,6 +134,12 @@ describe('page head', () => {
               rel: 'icon',
               href: '/favicon.svg',
               type: 'image/svg+xml',
+              sizes: null
+            },
+            {
+              rel: 'apple-touch-icon',
+              href: '/apple-touch-icon.png',
+              type: null,
               sizes: null
             }
           ])
@@ -139,6 +156,31 @@ describe('page head', () => {
           [16, 16],
           [32, 32]
         ]);
+      });
+
+      it('links a 180px PNG as its Apple touch icon', async () => {
+        await mountApp(path);
+
+        await vi.waitFor(() =>
+          expect(iconLinks().map(({ href }) => href)).toContain(
+            '/apple-touch-icon.png'
+          )
+        );
+        expect(await pngSize(publicFile('/apple-touch-icon.png'))).toEqual([
+          180, 180
+        ]);
+      });
+
+      it('links an SVG image as its SVG icon', async () => {
+        await mountApp(path);
+
+        await vi.waitFor(() =>
+          expect(iconLinks().map(({ href }) => href)).toContain('/favicon.svg')
+        );
+        const svg = await readFile(publicFile('/favicon.svg'), 'utf8');
+        expect(svg).toMatch(
+          /^<svg\s[^>]*xmlns="http:\/\/www\.w3\.org\/2000\/svg"/
+        );
       });
 
       it('names its language and the other one for share cards', async () => {
