@@ -1,13 +1,11 @@
-// what better-auth's client answers: the list, or an error instead of throwing
-interface AuthSettingsListAnswer<T> {
+interface BetterAuthListResult<T> {
   data: T[] | null;
   error: { message?: string } | null;
 }
 
-// a Settings list, such as Sessions or Connected accounts, loaded when Settings opens
 export const useAuthSettingsList = <T>(
   key: string,
-  load: () => Promise<AuthSettingsListAnswer<T>>
+  load: () => Promise<BetterAuthListResult<T>>
 ) => {
   const {
     status,
@@ -21,7 +19,6 @@ export const useAuthSettingsList = <T>(
     return data ?? [];
   });
 
-  // until the first answer: a failed list keeps its error while it loads again
   const isLoading: ComputedRef<boolean> = computed(
     () => !items.value && !error.value
   );
@@ -32,8 +29,6 @@ export const useAuthSettingsList = <T>(
     () => isFailed.value && status.value === 'pending'
   );
 
-  // only once the list has loaded, and kept while it reloads after Revoke or Disconnect:
-  // the count is the number of rows below it
   const count: ComputedRef<number | undefined> = computed(() =>
     isFailed.value ? undefined : items.value?.length
   );

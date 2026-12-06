@@ -12,7 +12,7 @@
     "format:fix": "prettier --write .",
     "typecheck": "nuxi typecheck",
     "test": "vitest run",
-    "auth:schema": "better-auth generate --config layers/auth/server/infrastructure/better-auth.ts --output layers/auth/server/infrastructure/schema.ts -y && prettier --write layers/auth/server/infrastructure/schema.ts",
+    "auth:schema": "better-auth generate --config layers/auth/server/infrastructure/better-auth.ts --output layers/auth/server/infrastructure/schema.ts -y && perl -pi -e 's|/\\* \\@__PURE__ \\*/ ||g' layers/auth/server/infrastructure/schema.ts && prettier --write layers/auth/server/infrastructure/schema.ts",
     "db:generate": "drizzle-kit generate --config ./server/database/drizzle.config.ts",
     "db:migrate-local": "wrangler d1 migrations apply db --local",
     "db:migrate-dev": "wrangler d1 migrations apply db --remote --preview",

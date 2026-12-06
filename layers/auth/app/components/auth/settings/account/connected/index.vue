@@ -26,7 +26,7 @@ const accountProviders: ComputedRef<string[] | undefined> = computed(() =>
   >
     <AuthSettingsList
       :failed="isFailed"
-      :failure="$t('auth.settings.account.connected.failure')"
+      :failure-message="$t('auth.settings.account.connected.failure')"
       :loading="isLoading"
       :retrying="isRetrying"
       @retry="refresh()"
@@ -41,7 +41,6 @@ const accountProviders: ComputedRef<string[] | undefined> = computed(() =>
         </li>
       </ul>
 
-      <!-- from lg the panel runs to the bottom of its column, and the foot sits there -->
       <div
         v-if="accountProviders?.length !== AuthProviderValues.length"
         class="mt-auto border-t px-4 py-3"

@@ -2,12 +2,15 @@ import { lt } from 'drizzle-orm';
 import { session } from '#layers/auth/server/infrastructure/schema';
 import { getDB } from '#layers/base/server/platform/db';
 
-// a day short of the promised 30, because the task runs only once a day: a
-// Session that expires just after a run must still go within the 30 days
-const SESSION_RETENTION_MS = 29 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
-// a Session and its IP address go at the latest 30 days after it expires
-// (ADR-0005); signing out and revoking already delete it at once
+const PROMISED_RETENTION_DAYS = 30;
+
+const DAYS_BETWEEN_RUNS = 1;
+
+const SESSION_RETENTION_MS =
+  (PROMISED_RETENTION_DAYS - DAYS_BETWEEN_RUNS) * DAY_MS;
+
 export default defineTask({
   meta: {
     name: 'auth:purge-sessions',
@@ -16,7 +19,7 @@ export default defineTask({
   async run() {
     const cutoff = new Date(Date.now() - SESSION_RETENTION_MS);
 
-    // the Worker's scheduled handler keeps the bindings on globalThis
+    // why: the Worker's scheduled handler has no event, its bindings live on globalThis
     await getDB().delete(session).where(lt(session.expiresAt, cutoff));
 
     return { result: 'ok' };

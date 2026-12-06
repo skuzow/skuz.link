@@ -4,15 +4,12 @@ import {
   getAuth,
   type AuthInstance
 } from '#layers/auth/server/infrastructure/better-auth';
-// declares the Session getter and its memo on event.context
 import type {} from './types/context';
 
 export type AuthSession = Awaited<
   ReturnType<AuthInstance['api']['getSession']>
 >;
 
-// memoized per request, so the session middleware's getter, the SSR auth
-// plugin and requireUser share one lookup
 export const getAuthSession = (
   event: H3Event<EventHandlerRequest>
 ): Promise<AuthSession> => {
