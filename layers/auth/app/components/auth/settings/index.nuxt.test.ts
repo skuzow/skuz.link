@@ -161,13 +161,13 @@ beforeEach(() => {
         : Response.json(sessions);
     },
     '/api/auth/revoke-session': async (request) => {
-      const { token } = await request.json();
+      const { token } = (await request.json()) as { token: string };
       sessions = sessions.filter((listed) => listed.token !== token);
 
       return Response.json({ status: true });
     },
     '/api/auth/update-user': async (request) => {
-      updatedNames.push((await request.json()).name);
+      updatedNames.push(((await request.json()) as { name: string }).name);
 
       return Response.json({ status: true });
     },
@@ -179,7 +179,9 @@ beforeEach(() => {
         : Response.json(accounts);
     },
     '/api/auth/unlink-account': async (request) => {
-      const { accountId } = await request.json();
+      const { accountId } = (await request.json()) as {
+        accountId: string;
+      };
       accounts = accounts.filter((listed) => listed.id !== accountId);
 
       return Response.json({ status: true });
