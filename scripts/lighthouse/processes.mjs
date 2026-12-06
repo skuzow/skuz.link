@@ -1,9 +1,15 @@
-// The processes `pnpm lighthouse` starts. It stops only those: each server
-// runs in a process group of its own, so stopping it also ends what it
-// spawned, such as wrangler's workerd, and nothing else on the machine.
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { closeSync, openSync } from 'node:fs';
+
+export const signalGroupIfAlive = (pid, name) => {
+  try {
+    process.kill(-pid, name);
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 export class CommandError extends Error {
   constructor(message, output) {
@@ -12,7 +18,6 @@ export class CommandError extends Error {
   }
 }
 
-// Runs a command to its end and resolves with what it printed
 export function run(
   command,
   args,
@@ -35,12 +40,11 @@ export function run(
     child.stderr.on('data', collect);
 
     let failure;
-    let forceTimer;
+    let killIfIgnoredTimer;
     const stop = (reason) => {
       failure ??= reason;
       child.kill(killSignal);
-      // a child that ignores the polite signal doesn't hold everything up
-      forceTimer ??= setTimeout(() => child.kill('SIGKILL'), 10_000);
+      killIfIgnoredTimer ??= setTimeout(() => child.kill('SIGKILL'), 10_000);
     };
     const onAbort = () => stop(signal.reason);
     signal?.addEventListener('abort', onAbort, { once: true });
@@ -62,7 +66,7 @@ export function run(
     });
     child.once('close', (code) => {
       clearTimeout(timer);
-      clearTimeout(forceTimer);
+      clearTimeout(killIfIgnoredTimer);
       signal?.removeEventListener('abort', onAbort);
 
       if (failure) reject(failure);
@@ -75,7 +79,6 @@ export function run(
   });
 }
 
-// Starts a server in a process group of its own, logging to `logFile`
 export function startServer(command, args, { cwd, env, logFile }) {
   const log = openSync(logFile, 'w');
   const child = spawn(command, args, {
@@ -90,19 +93,12 @@ export function startServer(command, args, { cwd, env, logFile }) {
   child.once('error', (error) => {
     spawnError = error;
   });
-  // rejects when the spawn fails, which `running()` already reports
-  const exited = once(child, 'close').catch(() => {});
+  const exitedOrFailedToSpawn = once(child, 'close').catch(() => {});
 
   const running = () =>
     !spawnError && child.exitCode === null && child.signalCode === null;
 
-  const signalGroup = (name) => {
-    try {
-      process.kill(-child.pid, name);
-    } catch {
-      // the group has already gone
-    }
-  };
+  const signalGroup = (name) => signalGroupIfAlive(child.pid, name);
 
   return {
     running,
@@ -110,13 +106,11 @@ export function startServer(command, args, { cwd, env, logFile }) {
       if (running()) {
         signalGroup('SIGTERM');
         const timer = setTimeout(() => signalGroup('SIGKILL'), 10_000);
-        await exited;
+        await exitedOrFailedToSpawn;
         clearTimeout(timer);
       }
-      // anything of the group that outlived its leader
       signalGroup('SIGKILL');
     },
-    // for process exit, where nothing can be awaited
     kill() {
       if (child.pid) signalGroup('SIGKILL');
     }
