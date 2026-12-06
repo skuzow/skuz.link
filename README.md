@@ -1,6 +1,6 @@
 <div align="center">
   <a href="https://skuz.link">
-    <img src="public/images/website.png">
+    <img src="public/images/website.png" alt="skuz.link - URL shortener">
   </a>
 </div>
 
