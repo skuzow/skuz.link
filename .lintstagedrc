@@ -1,3 +1,7 @@
 {
-  "*": "prettier --ignore-unknown --write"
+  "*.{js,mjs,cjs,ts,mts,cts,vue,css}": [
+    "eslint --fix --max-warnings=0 --no-warn-ignored",
+    "prettier --write"
+  ],
+  "!(*.{js,mjs,cjs,ts,mts,cts,vue,css})": "prettier --ignore-unknown --write"
 }
