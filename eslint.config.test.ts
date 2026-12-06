@@ -213,3 +213,19 @@ describe('tool directives', () => {
     ]);
   });
 });
+
+describe('Vue style blocks', () => {
+  it('rejects a style block, whose comments the comment rule cannot read', async () => {
+    const messages = await lintComments(
+      'layers/base/app/components/FixtureCard.vue',
+      '<template>\n  <p class="brand">42</p>\n</template>\n\n<style>\n/* the brand colour */\n.brand {\n  color: red;\n}\n</style>\n'
+    );
+
+    expect(messages).toEqual([
+      {
+        ruleId: 'vue/no-restricted-block',
+        message: expect.stringContaining('Tailwind')
+      }
+    ]);
+  });
+});

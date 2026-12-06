@@ -207,6 +207,20 @@ export default withNuxt(
     }
   },
   {
+    name: 'skuz/vue-style-blocks',
+    files: ['**/*.vue'],
+    rules: {
+      'vue/no-restricted-block': [
+        'error',
+        {
+          element: 'style',
+          message:
+            'Style components with Tailwind classes, or put shared CSS in a .css file.'
+        }
+      ]
+    }
+  },
+  {
     name: 'skuz/css',
     files: ['**/*.css'],
     language: 'css/css',
