@@ -39,6 +39,19 @@ describe('layer boundaries', () => {
     ]);
   });
 
+  it('reports a relative import across the boundary as skuz/import-boundaries', async () => {
+    const [result] = await eslint.lintText(
+      "import config from '../../../../app/app.config';",
+      { filePath: 'layers/auth/server/infrastructure/fixture.ts' }
+    );
+
+    expect(
+      result!.messages
+        .map(({ ruleId }) => ruleId)
+        .filter((ruleId) => ruleId !== '@typescript-eslint/no-unused-vars')
+    ).toEqual(['skuz/import-boundaries']);
+  });
+
   it('allows relative imports into the own layer and lower layers', async () => {
     const messages = await lintImport(
       'layers/auth/server/infrastructure/fixture.ts',
