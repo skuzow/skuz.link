@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 const eslint = new ESLint();
 
-const lintImport = async (filePath: string, code: string) => {
+const lintFixture = async (filePath: string, code: string) => {
   const [result] = await eslint.lintText(code, { filePath });
 
   return result!.messages
@@ -18,7 +18,7 @@ describe('layer boundaries', () => {
     "const page = import('../../../../app/pages/index.vue');",
     "import { setupTestServer } from '../../../../server/testing/server';"
   ])('rejects a relative import into root: %s', async (code) => {
-    const messages = await lintImport(
+    const messages = await lintFixture(
       'layers/auth/server/infrastructure/fixture.ts',
       code
     );
@@ -29,7 +29,7 @@ describe('layer boundaries', () => {
   });
 
   it('rejects a relative import into a higher layer', async () => {
-    const messages = await lintImport(
+    const messages = await lintFixture(
       'layers/auth/server/infrastructure/fixture.ts',
       "import { LinkService } from '../../../links/server/application/link.service';"
     );
@@ -53,7 +53,7 @@ describe('layer boundaries', () => {
   });
 
   it('allows relative imports into the own layer and lower layers', async () => {
-    const messages = await lintImport(
+    const messages = await lintFixture(
       'layers/auth/server/infrastructure/fixture.ts',
       [
         "import * as schema from './schema';",
@@ -68,7 +68,7 @@ describe('layer boundaries', () => {
   it.each(['~', '@', '~~', '@@', '#shared', '#server'])(
     'rejects a dynamic import of the root alias %s',
     async (alias) => {
-      const messages = await lintImport(
+      const messages = await lintFixture(
         'layers/auth/server/infrastructure/fixture.ts',
         `const app = import('${alias}/app.vue');`
       );
@@ -80,7 +80,7 @@ describe('layer boundaries', () => {
   );
 
   it('rejects a dynamic import of a higher layer', async () => {
-    const messages = await lintImport(
+    const messages = await lintFixture(
       'layers/auth/server/infrastructure/fixture.ts',
       "const service = import('#layers/links/server/application/link.service');"
     );
@@ -96,7 +96,7 @@ describe('layer boundaries', () => {
     "import { LinkService } from '#layers/base/../links/server/application/link.service';",
     "export * from '#layers/auth/server/../../links/server/application/link.service';"
   ])('rejects a .. segment after #layers/<name>/: %s', async (code) => {
-    const messages = await lintImport(
+    const messages = await lintFixture(
       'layers/auth/server/infrastructure/fixture.ts',
       code
     );
@@ -108,7 +108,7 @@ describe('layer boundaries', () => {
     "type App = typeof import('~/app.vue');",
     "type App = typeof import('../../../../app/app.vue');"
   ])('rejects a type import into root: %s', async (code) => {
-    const messages = await lintImport(
+    const messages = await lintFixture(
       'layers/auth/server/infrastructure/fixture.ts',
       code
     );
@@ -119,7 +119,7 @@ describe('layer boundaries', () => {
   });
 
   it('rejects a type import of a higher layer', async () => {
-    const messages = await lintImport(
+    const messages = await lintFixture(
       'layers/auth/server/infrastructure/fixture.ts',
       "type Service = typeof import('#layers/links/server/application/link.service');"
     );
@@ -130,7 +130,7 @@ describe('layer boundaries', () => {
   });
 
   it('allows a type import from a lower layer', async () => {
-    const messages = await lintImport(
+    const messages = await lintFixture(
       'layers/auth/server/infrastructure/fixture.ts',
       "type DB = typeof import('#layers/base/server/platform/db');"
     );
@@ -145,7 +145,7 @@ describe('layer boundaries', () => {
   ])(
     'rejects a layer test climbing out of the root test harness: %s',
     async (code) => {
-      const messages = await lintImport(
+      const messages = await lintFixture(
         'layers/auth/server/infrastructure/fixture.test.ts',
         code
       );
@@ -162,7 +162,7 @@ describe('layer boundaries', () => {
   ])(
     'allows a layer test to import the root test harness by alias: %s',
     async (code) => {
-      const messages = await lintImport(
+      const messages = await lintFixture(
         'layers/auth/server/infrastructure/fixture.test.ts',
         code
       );
@@ -175,7 +175,7 @@ describe('layer boundaries', () => {
     "import { setupTestServer } from '~~/server/testing/server';",
     "const harness = import('~~/server/testing/server');"
   ])('rejects the root test harness outside a layer test: %s', async (code) => {
-    const messages = await lintImport(
+    const messages = await lintFixture(
       'layers/auth/server/infrastructure/fixture.ts',
       code
     );
@@ -189,7 +189,7 @@ describe('layer boundaries', () => {
     'const app = import(`~/app.vue`);',
     'const app = import(`../../../../app/app.vue`);'
   ])('rejects a template-literal import into root: %s', async (code) => {
-    const messages = await lintImport(
+    const messages = await lintFixture(
       'layers/auth/server/infrastructure/fixture.ts',
       code
     );
@@ -202,7 +202,7 @@ describe('layer boundaries', () => {
   it.each(['import app from `~/app.vue`;', 'export * from `~/app.vue`;'])(
     'fails to parse a static template-literal import: %s',
     async (code) => {
-      const messages = await lintImport(
+      const messages = await lintFixture(
         'layers/auth/server/infrastructure/fixture.ts',
         code
       );
@@ -214,7 +214,7 @@ describe('layer boundaries', () => {
   );
 
   it('leaves a template literal with an expression unchecked', async () => {
-    const messages = await lintImport(
+    const messages = await lintFixture(
       'layers/auth/server/infrastructure/fixture.ts',
       "const page = 'index';\nconst app = import(`~/pages/${page}.vue`);"
     );
@@ -223,7 +223,7 @@ describe('layer boundaries', () => {
   });
 
   it('allows a layer test to import the root test harness', async () => {
-    const messages = await lintImport(
+    const messages = await lintFixture(
       'layers/auth/server/infrastructure/fixture.test.ts',
       "import { setupTestServer } from '../../../../server/testing/server';"
     );
@@ -309,7 +309,7 @@ describe('comments', () => {
   });
 
   it('rejects a comment in a new file anywhere in the repo', async () => {
-    const messages = await lintImport(
+    const messages = await lintFixture(
       'scripts/new-tool/fixture.ts',
       '// the answer\nexport const answer = 42;\n'
     );
@@ -329,7 +329,7 @@ describe('tool directives', () => {
   });
 
   it('rejects a directive without a reason', async () => {
-    const messages = await lintImport(
+    const messages = await lintFixture(
       'layers/base/app/lib/fixture.ts',
       '// eslint-disable-next-line @typescript-eslint/no-explicit-any\nexport const payload: any = {};\n'
     );
@@ -338,7 +338,7 @@ describe('tool directives', () => {
   });
 
   it('rejects a Vue template directive without a reason', async () => {
-    const messages = await lintImport(
+    const messages = await lintFixture(
       'layers/base/app/components/FixtureCard.vue',
       '<!-- eslint-disable vue/require-default-prop -->\n<script lang="ts" setup>\ndefineProps<{ label?: string }>();\n</script>\n\n<template>\n  <p>{{ label }}</p>\n</template>\n'
     );
@@ -356,7 +356,7 @@ describe('tool directives', () => {
   });
 
   it('allows a TypeScript directive that gives its reason', async () => {
-    const messages = await lintImport(
+    const messages = await lintFixture(
       'layers/base/app/lib/fixture.ts',
       "// @ts-expect-error -- the fixture assigns a string to a number\nexport const answer: number = '42';\n"
     );
@@ -365,7 +365,7 @@ describe('tool directives', () => {
   });
 
   it('rejects a TypeScript directive without a reason', async () => {
-    const messages = await lintImport(
+    const messages = await lintFixture(
       'layers/base/app/lib/fixture.ts',
       "// @ts-expect-error\nexport const answer: number = '42';\n"
     );
@@ -376,7 +376,7 @@ describe('tool directives', () => {
   });
 
   it('allows prettier-ignore without a reason', async () => {
-    const messages = await lintImport(
+    const messages = await lintFixture(
       'layers/base/app/lib/fixture.ts',
       '// prettier-ignore\nexport const matrix = [1,0,0,1];\n'
     );
@@ -385,7 +385,7 @@ describe('tool directives', () => {
   });
 
   it('rejects a directive that suppresses nothing', async () => {
-    const messages = await lintImport(
+    const messages = await lintFixture(
       'layers/base/app/lib/fixture.ts',
       '// eslint-disable-next-line no-console -- logs on purpose\nexport const answer = 42;\n'
     );
