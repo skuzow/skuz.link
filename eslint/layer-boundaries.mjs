@@ -45,6 +45,12 @@ const aliasPatterns = ({ higherLayers, allowTestHarness }) => [
   ...(higherLayers.length ? [higherLayersPattern(higherLayers)] : [])
 ];
 
+const higherLayersThan = (layer) =>
+  LAYERS_LOWEST_FIRST.slice(LAYERS_LOWEST_FIRST.indexOf(layer) + 1);
+
+const isInsideALayer = ([root, layer, ...pathInLayer]) =>
+  root === 'layers' && layer !== undefined && pathInLayer.length > 0;
+
 const isTestHarness = (targetPath) =>
   TEST_HARNESS_PATH.every((segment, index) => targetPath[index] === segment);
 
@@ -70,9 +76,7 @@ const importBoundariesRule = {
     const importerPath = relative(ROOT_DIR, context.filename).split(sep);
     if (importerPath[0] !== 'layers') return {};
 
-    const higherLayers = LAYERS_LOWEST_FIRST.slice(
-      LAYERS_LOWEST_FIRST.indexOf(importerPath[1]) + 1
-    );
+    const higherLayers = higherLayersThan(importerPath[1]);
 
     const checkRelativePath = (source) => {
       const specifier = staticSpecifier(source);
@@ -83,7 +87,7 @@ const importBoundariesRule = {
         resolve(dirname(context.filename), specifier)
       ).split(sep);
 
-      if (targetPath[0] !== 'layers' || targetPath.length < 3) {
+      if (!isInsideALayer(targetPath)) {
         if (!(allowTestHarness && isTestHarness(targetPath)))
           context.report({ node: source, message: ROOT_IMPORT_MESSAGE });
         return;
@@ -137,8 +141,8 @@ const boundaryRules = ({ higherLayers, allowTestHarness }) => ({
   ]
 });
 
-export const layerBoundaries = LAYERS_LOWEST_FIRST.flatMap((layer, index) => {
-  const higherLayers = LAYERS_LOWEST_FIRST.slice(index + 1);
+export const layerBoundaries = LAYERS_LOWEST_FIRST.flatMap((layer) => {
+  const higherLayers = higherLayersThan(layer);
 
   return [
     {
