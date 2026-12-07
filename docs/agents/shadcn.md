@@ -8,20 +8,22 @@ Never run `shadcn-vue add --overwrite` on an installed component: it erases the 
 
 Use `add` only for a component we don't have yet. The CLI changes more than the component, and tests only catch part of the damage, so an addition is finished when every step below is done.
 
-1. From the repo root, add the component. If the CLI asks to overwrite a file that is already installed, say no. If `git status` still shows an installed component changed, restore that file.
+1. Commit your work, so the tree is clean before the CLI runs.
+2. From the repo root, add the component. If the CLI asks to overwrite a file that is already installed, say no.
 
    ```sh
    pnpm dlx shadcn-vue@latest add <component>
    ```
 
-2. Fix what the CLI changed outside `ui/`, then run `pnpm install`:
+3. If the CLI still changed an installed component, restore that file from your commit with `git restore <file>`. The commit holds your own edits, so restoring brings them back.
+4. Fix what the CLI changed outside `ui/`, then run `pnpm install`:
    - **`tailwind.css`**: if the CLI changed it, undo any import from a third-party host and any token the design system doesn't describe.
    - **`package.json`**: the registry's `form` item pins `zod` to 3.25.76 and adds `@vee-validate/zod`, which only supports Zod 3. Put `zod` back on its previous version and remove `@vee-validate/zod`: forms use the local `toTypedSchema`. Remove `@lucide/vue` if the CLI added it. Keep any other new dependency.
    - **`pnpm-workspace.yaml`**: the CLI's install can write a release under 24 hours old into `minimumReleaseAgeExclude`, so undo any change here.
-3. Swap the component's `@lucide/vue` icons for the ones the design system names, and restyle it to match.
-4. Run `pnpm exec prettier --write layers/base/app/components/ui`.
-5. Run `pnpm typecheck`, `pnpm lint`, `pnpm format` and `pnpm test`.
-6. Check the component in a browser, because no test sees styling.
+5. Swap the component's `@lucide/vue` icons for the ones the design system names, and restyle it to match.
+6. Run `pnpm exec prettier --write layers/base/app/components/ui`.
+7. Run `pnpm typecheck`, `pnpm lint`, `pnpm format` and `pnpm test`.
+8. Check the component in a browser, because no test sees styling.
 
 ## Behaviours to keep
 
