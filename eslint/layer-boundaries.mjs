@@ -101,7 +101,7 @@ const importBoundariesRule = {
       allowTestHarness
     }).map(({ regex, message }) => ({ regex: new RegExp(regex), message }));
 
-    const checkDynamicAlias = (source) => {
+    const checkAlias = (source) => {
       const specifier = staticSpecifier(source);
       if (specifier === undefined) return;
 
@@ -115,7 +115,11 @@ const importBoundariesRule = {
       ImportDeclaration: (node) => checkRelativePath(node.source),
       ImportExpression: (node) => {
         checkRelativePath(node.source);
-        checkDynamicAlias(node.source);
+        checkAlias(node.source);
+      },
+      TSImportType: (node) => {
+        checkRelativePath(node.source);
+        checkAlias(node.source);
       },
       ExportNamedDeclaration: (node) => checkRelativePath(node.source),
       ExportAllDeclaration: (node) => checkRelativePath(node.source)

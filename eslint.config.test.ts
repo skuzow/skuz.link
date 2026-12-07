@@ -105,6 +105,40 @@ describe('layer boundaries', () => {
   });
 
   it.each([
+    "type App = typeof import('~/app.vue');",
+    "type App = typeof import('../../../../app/app.vue');"
+  ])('rejects a type import into root: %s', async (code) => {
+    const messages = await lintImport(
+      'layers/auth/server/infrastructure/fixture.ts',
+      code
+    );
+
+    expect(messages).toEqual([
+      expect.stringContaining('Layers cannot import the root app')
+    ]);
+  });
+
+  it('rejects a type import of a higher layer', async () => {
+    const messages = await lintImport(
+      'layers/auth/server/infrastructure/fixture.ts',
+      "type Service = typeof import('#layers/links/server/application/link.service');"
+    );
+
+    expect(messages).toEqual([
+      expect.stringContaining('this layer cannot import links')
+    ]);
+  });
+
+  it('allows a type import from a lower layer', async () => {
+    const messages = await lintImport(
+      'layers/auth/server/infrastructure/fixture.ts',
+      "type DB = typeof import('#layers/base/server/platform/db');"
+    );
+
+    expect(messages).toEqual([]);
+  });
+
+  it.each([
     "import app from '~~/server/testing/../../app/app.vue';",
     "import app from '~~/server/testing/fixtures/../../../app/app.vue';",
     "const app = import('~~/server/testing/../../app/app.vue');"
