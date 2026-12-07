@@ -91,6 +91,20 @@ describe('layer boundaries', () => {
   });
 
   it.each([
+    "import app from '#layers/base/../../app/app.vue';",
+    "const app = import('#layers/base/../../app/app.vue');",
+    "import { LinkService } from '#layers/base/../links/server/application/link.service';",
+    "export * from '#layers/auth/server/../../links/server/application/link.service';"
+  ])('rejects a .. segment after #layers/<name>/: %s', async (code) => {
+    const messages = await lintImport(
+      'layers/auth/server/infrastructure/fixture.ts',
+      code
+    );
+
+    expect(messages).toEqual([expect.stringContaining('#layers/<name>/')]);
+  });
+
+  it.each([
     "import app from '~~/server/testing/../../app/app.vue';",
     "import app from '~~/server/testing/fixtures/../../../app/app.vue';",
     "const app = import('~~/server/testing/../../app/app.vue');"

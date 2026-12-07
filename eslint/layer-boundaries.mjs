@@ -12,6 +12,9 @@ const TEST_HARNESS_PATH = ['server', 'testing'];
 const ROOT_IMPORT_MESSAGE =
   'Layers cannot import the root app; import from your own layer or a lower one through #layers/<name> (ADR-0001).';
 
+const LAYER_PARENT_SEGMENT_MESSAGE =
+  'A .. segment after #layers/<name>/ can climb into root or a higher layer; import the target layer by its own #layers/<name> path (ADR-0001).';
+
 const higherLayersMessage = (higherLayers) =>
   `Dependencies point root → ${[...LAYERS_LOWEST_FIRST].reverse().join(' → ')}, so this layer cannot import ${higherLayers.join(' or ')} (ADR-0001).`;
 
@@ -31,8 +34,14 @@ const higherLayersPattern = (higherLayers) => ({
   message: higherLayersMessage(higherLayers)
 });
 
+const layerParentSegmentPattern = {
+  regex: '^#layers/(?:.*/)?\\.\\.(?:/|$)',
+  message: LAYER_PARENT_SEGMENT_MESSAGE
+};
+
 const aliasPatterns = ({ higherLayers, allowTestHarness }) => [
   rootAliasesPattern({ allowTestHarness }),
+  layerParentSegmentPattern,
   ...(higherLayers.length ? [higherLayersPattern(higherLayers)] : [])
 ];
 
