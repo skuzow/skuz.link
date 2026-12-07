@@ -18,7 +18,7 @@ const LAYER_PARENT_SEGMENT_MESSAGE =
 const higherLayersMessage = (higherLayers) =>
   `Dependencies point root → ${[...LAYERS_LOWEST_FIRST].reverse().join(' → ')}, so this layer cannot import ${higherLayers.join(' or ')} (ADR-0001).`;
 
-const NO_PARENT_SEGMENT_AHEAD = '(?!(?:.*/)?\\.\\.(?:/|$))';
+const NO_PARENT_SEGMENT_AHEAD = String.raw`(?!(?:.*/)?\.\.(?:/|$))`;
 
 const rootAliasesPattern = ({ allowTestHarness }) => ({
   regex: `^(${ROOT_APP_ALIASES.map((alias) =>
@@ -35,7 +35,7 @@ const higherLayersPattern = (higherLayers) => ({
 });
 
 const layerParentSegmentPattern = {
-  regex: '^#layers/(?:.*/)?\\.\\.(?:/|$)',
+  regex: String.raw`^#layers/(?:.*/)?\.\.(?:/|$)`,
   message: LAYER_PARENT_SEGMENT_MESSAGE
 };
 

@@ -28,10 +28,14 @@ describe('layer boundaries', () => {
     ]);
   });
 
-  it('rejects a relative import into a higher layer', async () => {
+  it.each([
+    "import { LinkService } from '../../../links/server/application/link.service';",
+    "const service = import('#layers/links/server/application/link.service');",
+    "type Service = typeof import('#layers/links/server/application/link.service');"
+  ])('rejects an import of a higher layer: %s', async (code) => {
     const messages = await lintFixture(
       'layers/auth/server/infrastructure/fixture.ts',
-      "import { LinkService } from '../../../links/server/application/link.service';"
+      code
     );
 
     expect(messages).toEqual([
@@ -79,17 +83,6 @@ describe('layer boundaries', () => {
     }
   );
 
-  it('rejects a dynamic import of a higher layer', async () => {
-    const messages = await lintFixture(
-      'layers/auth/server/infrastructure/fixture.ts',
-      "const service = import('#layers/links/server/application/link.service');"
-    );
-
-    expect(messages).toEqual([
-      expect.stringContaining('this layer cannot import links')
-    ]);
-  });
-
   it.each([
     "import app from '#layers/base/../../app/app.vue';",
     "const app = import('#layers/base/../../app/app.vue');",
@@ -115,17 +108,6 @@ describe('layer boundaries', () => {
 
     expect(messages).toEqual([
       expect.stringContaining('Layers cannot import the root app')
-    ]);
-  });
-
-  it('rejects a type import of a higher layer', async () => {
-    const messages = await lintFixture(
-      'layers/auth/server/infrastructure/fixture.ts',
-      "type Service = typeof import('#layers/links/server/application/link.service');"
-    );
-
-    expect(messages).toEqual([
-      expect.stringContaining('this layer cannot import links')
     ]);
   });
 

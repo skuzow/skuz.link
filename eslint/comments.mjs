@@ -12,7 +12,7 @@ const ESLINT_LINE_DIRECTIVE = /^eslint-disable(-next)?-line(\s|$)/;
 const ESLINT_BLOCK_DIRECTIVE =
   /^(eslint|eslint-disable|eslint-enable|eslint-disable-line|eslint-disable-next-line|global|globals|exported)(\s|$)/;
 
-const TYPESCRIPT_DIRECTIVE = /^@ts-/;
+const TYPESCRIPT_DIRECTIVE_PREFIX = '@ts-';
 
 const TOOL_DIRECTIVE = /^(prettier-ignore|\/ <reference )/;
 
@@ -30,7 +30,7 @@ const isEslintDirective = (comment) =>
   ).test(commentText(comment));
 
 const isTypeScriptDirective = (comment) =>
-  TYPESCRIPT_DIRECTIVE.test(commentText(comment));
+  commentText(comment).startsWith(TYPESCRIPT_DIRECTIVE_PREFIX);
 
 const needsReason = (comment) =>
   isEslintDirective(comment) || isTypeScriptDirective(comment);
