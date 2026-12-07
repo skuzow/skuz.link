@@ -307,6 +307,35 @@ describe('tool directives', () => {
     expect(messages).toEqual([commentBanned]);
   });
 
+  it('allows a TypeScript directive that gives its reason', async () => {
+    const messages = await lintImport(
+      'layers/base/app/lib/fixture.ts',
+      "// @ts-expect-error -- the fixture assigns a string to a number\nexport const answer: number = '42';\n"
+    );
+
+    expect(messages).toEqual([]);
+  });
+
+  it('rejects a TypeScript directive without a reason', async () => {
+    const messages = await lintImport(
+      'layers/base/app/lib/fixture.ts',
+      "// @ts-expect-error\nexport const answer: number = '42';\n"
+    );
+
+    expect(messages).toContainEqual(
+      expect.stringContaining('Give this directive its reason')
+    );
+  });
+
+  it('allows prettier-ignore without a reason', async () => {
+    const messages = await lintImport(
+      'layers/base/app/lib/fixture.ts',
+      '// prettier-ignore\nexport const matrix = [1,0,0,1];\n'
+    );
+
+    expect(messages).toEqual([]);
+  });
+
   it('rejects a directive that suppresses nothing', async () => {
     const messages = await lintImport(
       'layers/base/app/lib/fixture.ts',

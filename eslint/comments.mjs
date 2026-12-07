@@ -12,7 +12,9 @@ const ESLINT_LINE_DIRECTIVE = /^eslint-disable(-next)?-line(\s|$)/;
 const ESLINT_BLOCK_DIRECTIVE =
   /^(eslint|eslint-disable|eslint-enable|eslint-disable-line|eslint-disable-next-line|global|globals|exported)(\s|$)/;
 
-const TOOL_DIRECTIVE = /^(prettier-ignore|@ts-|\/ <reference )/;
+const TYPESCRIPT_DIRECTIVE = /^@ts-/;
+
+const TOOL_DIRECTIVE = /^(prettier-ignore|\/ <reference )/;
 
 const allComments = (sourceCode) => [
   ...(sourceCode.comments ?? sourceCode.getAllComments()),
@@ -27,12 +29,16 @@ const isEslintDirective = (comment) =>
     : ESLINT_BLOCK_DIRECTIVE
   ).test(commentText(comment));
 
+const isTypeScriptDirective = (comment) =>
+  TYPESCRIPT_DIRECTIVE.test(commentText(comment));
+
+const needsReason = (comment) =>
+  isEslintDirective(comment) || isTypeScriptDirective(comment);
+
 const isAllowedComment = (comment) => {
   const text = commentText(comment);
   return (
-    text.startsWith('why:') ||
-    isEslintDirective(comment) ||
-    TOOL_DIRECTIVE.test(text)
+    text.startsWith('why:') || needsReason(comment) || TOOL_DIRECTIVE.test(text)
   );
 };
 
@@ -53,7 +59,7 @@ const directiveReasonRule = {
   create: (context) =>
     onEveryLanguage(() => {
       for (const comment of allComments(context.sourceCode))
-        if (isEslintDirective(comment) && !/\s--\s+\S/.test(comment.value))
+        if (needsReason(comment) && !/\s--\s+\S/.test(comment.value))
           context.report({
             loc: comment.loc,
             message: DIRECTIVE_REASON_MESSAGE
