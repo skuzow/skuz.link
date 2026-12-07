@@ -65,6 +65,115 @@ describe('layer boundaries', () => {
     expect(messages).toEqual([]);
   });
 
+  it.each(['~', '@', '~~', '@@', '#shared', '#server'])(
+    'rejects a dynamic import of the root alias %s',
+    async (alias) => {
+      const messages = await lintImport(
+        'layers/auth/server/infrastructure/fixture.ts',
+        `const app = import('${alias}/app.vue');`
+      );
+
+      expect(messages).toEqual([
+        expect.stringContaining('Layers cannot import the root app')
+      ]);
+    }
+  );
+
+  it('rejects a dynamic import of a higher layer', async () => {
+    const messages = await lintImport(
+      'layers/auth/server/infrastructure/fixture.ts',
+      "const service = import('#layers/links/server/application/link.service');"
+    );
+
+    expect(messages).toEqual([
+      expect.stringContaining('this layer cannot import links')
+    ]);
+  });
+
+  it.each([
+    "import app from '~~/server/testing/../../app/app.vue';",
+    "import app from '~~/server/testing/fixtures/../../../app/app.vue';",
+    "const app = import('~~/server/testing/../../app/app.vue');"
+  ])(
+    'rejects a layer test climbing out of the root test harness: %s',
+    async (code) => {
+      const messages = await lintImport(
+        'layers/auth/server/infrastructure/fixture.test.ts',
+        code
+      );
+
+      expect(messages).toEqual([
+        expect.stringContaining('Layers cannot import the root app')
+      ]);
+    }
+  );
+
+  it.each([
+    "import { setupTestServer } from '~~/server/testing/server';",
+    "const harness = import('~~/server/testing/server');"
+  ])(
+    'allows a layer test to import the root test harness by alias: %s',
+    async (code) => {
+      const messages = await lintImport(
+        'layers/auth/server/infrastructure/fixture.test.ts',
+        code
+      );
+
+      expect(messages).toEqual([]);
+    }
+  );
+
+  it.each([
+    "import { setupTestServer } from '~~/server/testing/server';",
+    "const harness = import('~~/server/testing/server');"
+  ])('rejects the root test harness outside a layer test: %s', async (code) => {
+    const messages = await lintImport(
+      'layers/auth/server/infrastructure/fixture.ts',
+      code
+    );
+
+    expect(messages).toEqual([
+      expect.stringContaining('Layers cannot import the root app')
+    ]);
+  });
+
+  it.each([
+    'const app = import(`~/app.vue`);',
+    'const app = import(`../../../../app/app.vue`);'
+  ])('rejects a template-literal import into root: %s', async (code) => {
+    const messages = await lintImport(
+      'layers/auth/server/infrastructure/fixture.ts',
+      code
+    );
+
+    expect(messages).toEqual([
+      expect.stringContaining('Layers cannot import the root app')
+    ]);
+  });
+
+  it.each(['import app from `~/app.vue`;', 'export * from `~/app.vue`;'])(
+    'fails to parse a static template-literal import: %s',
+    async (code) => {
+      const messages = await lintImport(
+        'layers/auth/server/infrastructure/fixture.ts',
+        code
+      );
+
+      expect(messages).toEqual([
+        expect.stringContaining('Module specifier must be a string literal')
+      ]);
+    }
+  );
+
+  it('leaves a template literal with an expression unchecked', async () => {
+    const messages = await lintImport(
+      'layers/auth/server/infrastructure/fixture.ts',
+      "const page = 'index';\nconst app = import(`~/pages/${page}.vue`);"
+    );
+
+    expect(messages).toEqual([]);
+  });
+
   it('allows a layer test to import the root test harness', async () => {
     const messages = await lintImport(
       'layers/auth/server/infrastructure/fixture.test.ts',
