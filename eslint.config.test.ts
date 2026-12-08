@@ -1,5 +1,7 @@
+import { readdir } from 'node:fs/promises';
 import { ESLint } from 'eslint';
 import { describe, expect, it } from 'vitest';
+import { layerBoundaries } from './eslint/layer-boundaries.mjs';
 
 const eslint = new ESLint();
 
@@ -391,5 +393,228 @@ describe('Vue style blocks', () => {
         message: expect.stringContaining('Tailwind')
       }
     ]);
+  });
+});
+
+describe('layer boundaries by layer', () => {
+  it('lists every folder in layers/ in the layer order', async () => {
+    const folders = (await readdir('layers', { withFileTypes: true }))
+      .filter((entry) => entry.isDirectory())
+      .map(({ name }) => name);
+    const configuredLayers = layerBoundaries
+      .map(({ name }) => name.split('/')[2])
+      .filter((layer, index, layers) => layers.indexOf(layer) === index);
+
+    expect(configuredLayers.toSorted()).toEqual(folders.toSorted());
+  });
+
+  it.each([
+    "import { useSession } from '#layers/auth/app/composables/session';",
+    "import { LinkService } from '#layers/links/server/application/link.service';",
+    "const service = import('#layers/links/server/application/link.service');",
+    "import { useSession } from '../../../auth/app/composables/session';"
+  ])('rejects base importing a higher layer: %s', async (code) => {
+    const messages = await lintFixture(
+      'layers/base/server/platform/fixture.ts',
+      code
+    );
+
+    expect(messages).toEqual([
+      expect.stringContaining('this layer cannot import auth or links')
+    ]);
+  });
+
+  it('allows links, the highest layer, to import auth and base', async () => {
+    const messages = await lintFixture(
+      'layers/links/server/application/fixture.ts',
+      [
+        "import { useSession } from '#layers/auth/app/composables/session';",
+        "import { getDB } from '#layers/base/server/platform/db';",
+        "import { user } from '../../../auth/server/infrastructure/schema';",
+        "const db = import('#layers/base/server/platform/db');"
+      ].join('\n')
+    );
+
+    expect(messages).toEqual([]);
+  });
+
+  it('leaves root files free to import any layer and any alias', async () => {
+    const messages = await lintFixture(
+      'app/pages/fixture.ts',
+      [
+        "import { LinkService } from '#layers/links/server/application/link.service';",
+        "import config from '~/app.config';",
+        "import { useSession } from '../../layers/auth/app/composables/session';",
+        "const page = import('~/pages/index.vue');"
+      ].join('\n')
+    );
+
+    expect(messages).toEqual([]);
+  });
+
+  it('keeps the higher-layer ban in layer tests', async () => {
+    const messages = await lintFixture(
+      'layers/auth/server/infrastructure/fixture.test.ts',
+      "import { LinkService } from '#layers/links/server/application/link.service';"
+    );
+
+    expect(messages).toEqual([
+      expect.stringContaining('this layer cannot import links')
+    ]);
+  });
+});
+
+describe('layer boundaries by import form', () => {
+  it.each([
+    "import { LinkService } from '#layers/links/server/application/link.service';",
+    "export * from '#layers/links/server/application/link.service';",
+    "export { LinkService } from '#layers/links/server/application/link.service';"
+  ])('rejects a static alias import of a higher layer: %s', async (code) => {
+    const messages = await lintFixture(
+      'layers/auth/server/infrastructure/fixture.ts',
+      code
+    );
+
+    expect(messages).toEqual([
+      expect.stringContaining('this layer cannot import links')
+    ]);
+  });
+
+  it.each(['~', '@', '~~', '@@', '#shared', '#server'])(
+    'rejects a static import and a re-export of the root alias %s',
+    async (alias) => {
+      const messages = await lintFixture(
+        'layers/auth/server/infrastructure/fixture.ts',
+        `import app from '${alias}/app.vue';\nexport * from '${alias}/types';`
+      );
+
+      expect(messages).toEqual([
+        expect.stringContaining('Layers cannot import the root app'),
+        expect.stringContaining('Layers cannot import the root app')
+      ]);
+    }
+  );
+
+  it('rejects a named relative re-export into a higher layer', async () => {
+    const messages = await lintFixture(
+      'layers/auth/server/infrastructure/fixture.ts',
+      "export { LinkService } from '../../../links/server/application/link.service';"
+    );
+
+    expect(messages).toEqual([
+      expect.stringContaining('this layer cannot import links')
+    ]);
+  });
+
+  it.each([
+    "const name = 'app.vue';\nconst app = import('~/' + name);",
+    "const path = '~/app.vue';\nconst app = import(path);",
+    "const pages = import.meta.glob('~/pages/*.vue');"
+  ])(
+    'leaves a specifier built at runtime unchecked, as ADR-0001 says: %s',
+    async (code) => {
+      const messages = await lintFixture(
+        'layers/auth/server/infrastructure/fixture.ts',
+        code
+      );
+
+      expect(messages).toEqual([]);
+    }
+  );
+
+  it.each([
+    "import { setupTestServer } from '~~/server/other/server';",
+    "import app from '../../../../server/testing/../../app/app.vue';",
+    "import config from '../../../../app/app.config';"
+  ])(
+    'rejects a layer test importing root outside the test harness: %s',
+    async (code) => {
+      const messages = await lintFixture(
+        'layers/auth/server/infrastructure/fixture.test.ts',
+        code
+      );
+
+      expect(messages).toEqual([
+        expect.stringContaining('Layers cannot import the root app')
+      ]);
+    }
+  );
+});
+
+describe('comments in configs and scripts', () => {
+  it.each([
+    'nuxt.config.ts',
+    'eslint.config.mjs',
+    'vitest.config.ts',
+    'scripts/lighthouse/fixture.mjs',
+    'layers/links/scripts/fixture.mjs',
+    'layers/auth/server/infrastructure/fixture.test.ts'
+  ])('rejects a comment in %s', async (filePath) => {
+    const messages = await lintFixture(
+      filePath,
+      '// the answer\nexport const answer = 42;\n'
+    );
+
+    expect(messages).toContainEqual(expect.stringContaining('ADR-0008'));
+  });
+});
+
+describe('more tool directives', () => {
+  it.each([
+    '/// <reference types="vite/client" />\nexport const answer = 42;\n',
+    '/// <reference types="vite/client" /> -- Vite types for import.meta.env\nexport const answer = 42;\n'
+  ])('allows a /// <reference> directive: %s', async (code) => {
+    const messages = await lintFixture('layers/base/app/lib/fixture.ts', code);
+
+    expect(messages).toEqual([]);
+  });
+
+  it('rejects a block ESLint directive without a reason', async () => {
+    const messages = await lintFixture(
+      'layers/base/app/lib/fixture.ts',
+      '/* eslint-disable @typescript-eslint/no-explicit-any */\nexport const payload: any = {};\n'
+    );
+
+    expect(messages).toEqual([
+      expect.stringContaining('Give this directive its reason')
+    ]);
+  });
+
+  it('allows a block ESLint directive that gives its reason', async () => {
+    const messages = await lintFixture(
+      'layers/base/app/lib/fixture.ts',
+      '/* eslint-disable @typescript-eslint/no-explicit-any -- the payload is untyped JSON */\nexport const payload: any = {};\n'
+    );
+
+    expect(messages).toEqual([]);
+  });
+
+  it('rejects an inline config that changes nothing', async () => {
+    const messages = await lintFixture(
+      'layers/base/app/lib/fixture.ts',
+      "/* eslint no-console: 'off' -- the script reports to the terminal */\nexport const answer = 42;\n"
+    );
+
+    expect(messages).toContainEqual(expect.stringContaining('Unused inline'));
+  });
+
+  it('rejects a directive that only mentions why: after its reason marker', async () => {
+    const messages = await lintFixture(
+      'layers/base/app/lib/fixture.ts',
+      '// @ts-expect-error why: the fixture is wrong\nexport const answer: number = 42 as unknown as string;\n'
+    );
+
+    expect(messages).toContainEqual(
+      expect.stringContaining('Give this directive its reason')
+    );
+  });
+
+  it('allows prettier-ignore in a CSS file', async () => {
+    const messages = await lintComments(
+      'layers/base/app/assets/css/fixture.css',
+      '/* prettier-ignore */\n.brand {\n  color: red;\n}\n'
+    );
+
+    expect(messages).toEqual([]);
   });
 });
